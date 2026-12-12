@@ -244,9 +244,9 @@ pub fn media_detail_page(entity: &Entity, assets: &[MediaAsset], current_user: &
                         div style="display: flex; gap: 0.75rem; color: var(--text-secondary); font-size: 0.875rem; margin-top: 0.35rem; align-items: center; flex-wrap: wrap;" {
                             span { "Size: " (format_size(asset.size_bytes)) }
                             span { "• Imported: " (asset.imported_at.format("%Y-%m-%d %H:%M").to_string()) }
-                            @if let Some(hash) = &asset.hash_xxh3 {
+                            @if let Some(hash) = &asset.hash_blake3 {
                                 span class="badge" style="font-family: monospace; background: var(--bg-secondary);" {
-                                    "XXH3: " (hash)
+                                    "BLAKE3: " (hash)
                                 }
                             }
                         }

@@ -10,7 +10,7 @@ Oxarr is a unified, high-performance media cataloging, inspection, and streaming
 2. **Hybrid Typed Catalog (Class Table Inheritance):** A shared `UUIDv7`-keyed `entities` base table provides global identity, monitoring, Jellyfin `ItemId` addressing, M:N file mapping (`entity_assets` -> `media_assets`), and multi-user library ownership, while `1:1` per-medium extension tables (starting with `movies` and `collections` + `collection_movies`, extending additively to series, music, and books) enforce strict domain schemas and foreign keys.
 3. **Local Inspection & Live Monitoring:**
    - **Filename Parsing:** Independent release name tokenization extracting titles, years, seasons, episodes, video codecs, and normalized resolutions.
-   - **Stream Probing & Hashing:** Asynchronous `ffprobe` stream property extraction paired with high-throughput XXH3 content hashing for deduplication and corruption verification.
+   - **Stream Probing & Hashing:** Asynchronous `ffprobe` stream property extraction paired with cryptographic BLAKE3 content hashing for deduplication, integrity verification, and collision-resistant content addressing.
    - **Filesystem Watcher:** OS-level real-time file event monitoring (`notify`) debounced for quiet windows during file writes.
 4. **Multi-Source Metadata Aggregation:**
    - **Pluggable Engine:** Native and Wasm (Extism) providers (TMDB, TVMaze, TheTVDB, OMDb).
@@ -28,7 +28,7 @@ Oxarr is a unified, high-performance media cataloging, inspection, and streaming
 flowchart LR
     FS["Local Filesystem (Disk Storage)"] --> Watcher["Library Watcher (notify) & Scanner"]
     Watcher --> Parser["oxarr-parser (Filename Tokenizer)"]
-    Watcher --> Probe["oxarr-probe (ffprobe Streams & XXH3 Hash)"]
+    Watcher --> Probe["oxarr-probe (ffprobe Streams & BLAKE3 Hash)"]
     Parser --> Aggregator["oxarr-core (MetadataAggregator)"]
     Probe --> Aggregator
     Providers["Metadata Providers (TMDB, TVMaze, etc.)"] --> Aggregator
@@ -69,7 +69,7 @@ oxarr/
 | **Language** | Rust (2021 edition) | Minimal memory footprint on NAS, safe concurrency, fast async I/O. |
 | **Async Runtime** | `tokio` | Industry standard for network and process concurrency. |
 | **Database** | SQLite + `sea-orm` (WAL mode) | Zero configuration, in-process speed, type-safe relational queries, and embedded Rust migrations (`sea-orm-migration`). |
-| **Inspection & Hashing** | `ffprobe` (headless) + `xxhash-rust` (XXH3) | Stream-level technical details and 10+ GB/s file hashing for cross-server deduplication. |
+| **Inspection & Hashing** | `ffprobe` (headless) + `blake3` | Stream-level technical details and fast 256-bit cryptographic hashing for deduplication, integrity checks, and content-addressed sharing (compatible with `iroh`). |
 | **Filesystem Watcher** | `notify` + `notify-debouncer-mini` | Low-latency inotify/kqueue/FSEvents detection with debounced quiet windows. |
 | **Web Server** | `axum` + `tower` | Modular, ergonomic async HTTP framework. |
 | **Authentication** | `axum-login` + `tower-sessions` + `argon2` | Standard Axum authentication/session middleware backed by a custom SeaORM `SessionStore` (`sessions` table) and Argon2id password hashing. |
