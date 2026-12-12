@@ -1,6 +1,6 @@
 use sea_orm::entity::prelude::*;
 
-use super::json_types::ClassifierConditionList;
+use super::json_types::ClassifierRuleList;
 
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
@@ -11,7 +11,7 @@ pub struct Model {
     #[sea_orm(unique)]
     pub name: String,
     pub match_all: bool,
-    pub conditions_json: ClassifierConditionList,
+    pub conditions_json: ClassifierRuleList,
     pub created_at: DateTimeUtc,
     pub updated_at: DateTimeUtc,
 }

@@ -1,18 +1,22 @@
 use anyhow::{Context, Result};
-use oxarr_types::Classifier;
+use oxarr_types::{Classifier, MatchMode};
 use sea_orm::{ActiveModelTrait, EntityTrait, QueryOrder, Set};
 use uuid::Uuid;
 
 use super::models::classifier;
-use super::models::json_types::ClassifierConditionList;
+use super::models::json_types::ClassifierRuleList;
 use super::Database;
 
 fn into_domain(model: classifier::Model) -> Classifier {
     Classifier {
         id: model.id,
         name: model.name,
-        conditions: model.conditions_json.0,
-        match_all: model.match_all,
+        rules: model.conditions_json.0,
+        match_mode: if model.match_all {
+            MatchMode::All
+        } else {
+            MatchMode::Any
+        },
         created_at: model.created_at,
         updated_at: model.updated_at,
     }
@@ -23,8 +27,8 @@ impl Database {
         let active = classifier::ActiveModel {
             id: Set(classifier.id),
             name: Set(classifier.name.clone()),
-            match_all: Set(classifier.match_all),
-            conditions_json: Set(ClassifierConditionList(classifier.conditions.clone())),
+            match_all: Set(matches!(classifier.match_mode, MatchMode::All)),
+            conditions_json: Set(ClassifierRuleList(classifier.rules.clone())),
             created_at: Set(classifier.created_at),
             updated_at: Set(classifier.updated_at),
         };
@@ -66,8 +70,8 @@ impl Database {
 
         let mut active: classifier::ActiveModel = existing.into();
         active.name = Set(classifier.name.clone());
-        active.match_all = Set(classifier.match_all);
-        active.conditions_json = Set(ClassifierConditionList(classifier.conditions.clone()));
+        active.match_all = Set(matches!(classifier.match_mode, MatchMode::All));
+        active.conditions_json = Set(ClassifierRuleList(classifier.rules.clone()));
         active.updated_at = Set(classifier.updated_at);
 
         active

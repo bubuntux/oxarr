@@ -2,37 +2,82 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+/// How multiple rules within a [`Classifier`] are combined.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MatchMode {
+    /// Every rule must match (logical AND).
+    #[default]
+    All,
+    /// At least one rule must match (logical OR).
+    Any,
+}
+
+/// Typed numeric properties extracted from parsed releases or probed media assets.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NumericField {
+    SizeBytes,
+    Width,
+    Height,
+    AudioChannels,
+    BitRate,
+    RuntimeMinutes,
+    Year,
+    Custom(String),
+}
+
+/// Typed text properties extracted from parsed releases or probed media assets.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextField {
+    ReleaseTitle,
+    FilePath,
+    Indexer,
+    IndexerFlag,
+    Container,
+    VideoCodec,
+    AudioCodec,
+    Source,
+    ReleaseGroup,
+    Language,
+    Edition,
+    Resolution,
+    Provider,
+    Custom(String),
+}
+
+/// How a text value is matched against a [`TextField`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "op", content = "value", rename_all = "snake_case")]
+pub enum TextMatch {
+    Exact(String),
+    Contains(String),
+    Regex(String),
+}
+
 /// Atomic condition specification for matching releases or media files.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClassifierCondition {
-    /// Matches regex pattern against the release title, file name, or path.
-    Regex {
-        pattern: String,
-        #[serde(default)]
-        negate: bool,
-    },
-    /// Matches regex pattern against the indexer name or indexer tags.
-    IndexerFlag {
-        pattern: String,
-        #[serde(default)]
-        negate: bool,
-    },
-    /// Numeric range comparison against properties like `size_bytes`, `audio_channels`, `bitrate`, `runtime_minutes`.
-    NumericProperty {
-        property: String,
+    /// Numeric range comparison against a media or release numeric field.
+    Numeric {
+        field: NumericField,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         min: Option<i64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         max: Option<i64>,
     },
-    /// Text comparison or regex against arbitrary metadata fields (e.g. `container`, `audio_codec`, `video_codec`).
-    TextProperty {
-        property: String,
-        pattern: String,
-        #[serde(default)]
-        negate: bool,
-    },
+    /// Text match against a media or release text field.
+    Text { field: TextField, matcher: TextMatch },
+}
+
+/// A single condition paired with an optional negation flag.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClassifierRule {
+    pub condition: ClassifierCondition,
+    #[serde(default)]
+    pub negate: bool,
 }
 
 /// A named classification label (e.g. "2160p", "Dolby Vision", "TrueHD Atmos", "Remux").
@@ -40,9 +85,8 @@ pub enum ClassifierCondition {
 pub struct Classifier {
     pub id: Uuid,
     pub name: String,
-    pub conditions: Vec<ClassifierCondition>,
-    /// When true, all conditions must match (AND). When false, any condition match qualifies (OR).
-    pub match_all: bool,
+    pub rules: Vec<ClassifierRule>,
+    pub match_mode: MatchMode,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

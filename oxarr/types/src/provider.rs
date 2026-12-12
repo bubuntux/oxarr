@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
-use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
 use crate::entity::EntityKind;
+use crate::media::{EntityMetadata, MovieDetails, SeriesDetails};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchQuery {
@@ -36,19 +36,8 @@ pub struct MovieMetadata {
     pub provider_id: String,
     pub external_ids: BTreeMap<String, String>,
     pub title: String,
-    pub original_title: Option<String>,
-    pub original_language: Option<String>,
-    pub overview: Option<String>,
-    pub poster_url: Option<String>,
-    pub backdrop_url: Option<String>,
-    pub genres: Vec<String>,
-    pub year: Option<u16>,
-    pub in_cinemas_date: Option<NaiveDate>,
-    pub digital_release_date: Option<NaiveDate>,
-    pub physical_release_date: Option<NaiveDate>,
-    pub runtime_minutes: Option<u32>,
-    pub certification: Option<String>,
-    pub studio: Option<String>,
+    pub metadata: EntityMetadata,
+    pub details: MovieDetails,
     pub collection: Option<CollectionSummary>,
 }
 
@@ -57,9 +46,7 @@ pub struct CollectionMetadata {
     pub provider_id: String,
     pub external_ids: BTreeMap<String, String>,
     pub title: String,
-    pub overview: Option<String>,
-    pub poster_url: Option<String>,
-    pub backdrop_url: Option<String>,
+    pub metadata: EntityMetadata,
     pub movies: Vec<SearchResult>,
 }
 
@@ -68,15 +55,8 @@ pub struct SeriesMetadata {
     pub provider_id: String,
     pub external_ids: BTreeMap<String, String>,
     pub title: String,
-    pub original_title: Option<String>,
-    pub original_language: Option<String>,
-    pub overview: Option<String>,
-    pub poster_url: Option<String>,
-    pub backdrop_url: Option<String>,
-    pub genres: Vec<String>,
-    pub year: Option<u16>,
-    pub status: Option<String>,
-    pub network: Option<String>,
+    pub metadata: EntityMetadata,
+    pub details: SeriesDetails,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,35 +84,43 @@ impl ProviderMediaMetadata {
         }
     }
 
-    pub fn overview(&self) -> Option<&str> {
+    pub fn external_ids_mut(&mut self) -> &mut BTreeMap<String, String> {
         match self {
-            Self::Movie(m) => m.overview.as_deref(),
-            Self::Collection(c) => c.overview.as_deref(),
-            Self::Series(s) => s.overview.as_deref(),
+            Self::Movie(m) => &mut m.external_ids,
+            Self::Collection(c) => &mut c.external_ids,
+            Self::Series(s) => &mut s.external_ids,
         }
+    }
+
+    pub fn metadata(&self) -> &EntityMetadata {
+        match self {
+            Self::Movie(m) => &m.metadata,
+            Self::Collection(c) => &c.metadata,
+            Self::Series(s) => &s.metadata,
+        }
+    }
+
+    pub fn metadata_mut(&mut self) -> &mut EntityMetadata {
+        match self {
+            Self::Movie(m) => &mut m.metadata,
+            Self::Collection(c) => &mut c.metadata,
+            Self::Series(s) => &mut s.metadata,
+        }
+    }
+
+    pub fn overview(&self) -> Option<&str> {
+        self.metadata().overview.as_deref()
     }
 
     pub fn poster_url(&self) -> Option<&str> {
-        match self {
-            Self::Movie(m) => m.poster_url.as_deref(),
-            Self::Collection(c) => c.poster_url.as_deref(),
-            Self::Series(s) => s.poster_url.as_deref(),
-        }
+        self.metadata().poster_url.as_deref()
     }
 
     pub fn backdrop_url(&self) -> Option<&str> {
-        match self {
-            Self::Movie(m) => m.backdrop_url.as_deref(),
-            Self::Collection(c) => c.backdrop_url.as_deref(),
-            Self::Series(s) => s.backdrop_url.as_deref(),
-        }
+        self.metadata().backdrop_url.as_deref()
     }
 
     pub fn genres(&self) -> &[String] {
-        match self {
-            Self::Movie(m) => &m.genres,
-            Self::Collection(_) => &[],
-            Self::Series(s) => &s.genres,
-        }
+        &self.metadata().genres
     }
 }

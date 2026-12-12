@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use chrono::NaiveDate;
-use oxarr_types::{EntityKind, ProviderMediaMetadata, SearchQuery, SearchResult, SeriesMetadata};
+use oxarr_types::{
+    EntityKind, EntityMetadata, ProviderMediaMetadata, SearchQuery, SearchResult, SeriesDetails,
+    SeriesMetadata,
+};
 use reqwest::Client;
 use serde::Deserialize;
 
@@ -112,15 +115,19 @@ impl TvMazeProvider {
             provider_id: format!("tvmaze:{}", show.id),
             external_ids,
             title: show.name,
-            original_title: None,
-            original_language: None,
-            overview,
-            poster_url,
-            backdrop_url,
-            genres: show.genres.unwrap_or_default(),
-            year,
-            status: show.status,
-            network,
+            metadata: EntityMetadata {
+                overview,
+                poster_url,
+                backdrop_url,
+                genres: show.genres.unwrap_or_default(),
+            },
+            details: SeriesDetails {
+                original_title: None,
+                original_language: None,
+                year,
+                status: show.status,
+                network,
+            },
         }
     }
 }
@@ -250,15 +257,15 @@ mod tests {
         let meta = provider.map_show_to_metadata(show);
 
         assert_eq!(meta.title, "Breaking Bad");
-        assert_eq!(meta.year, Some(2008));
-        assert_eq!(meta.status.as_deref(), Some("Ended"));
-        assert_eq!(meta.network.as_deref(), Some("AMC"));
-        assert_eq!(meta.genres, vec!["Drama", "Crime"]);
+        assert_eq!(meta.details.year, Some(2008));
+        assert_eq!(meta.details.status.as_deref(), Some("Ended"));
+        assert_eq!(meta.details.network.as_deref(), Some("AMC"));
+        assert_eq!(meta.metadata.genres, vec!["Drama", "Crime"]);
         assert_eq!(meta.external_ids.get("tvmaze").map(String::as_str), Some("139"));
         assert_eq!(meta.external_ids.get("imdb").map(String::as_str), Some("tt0903747"));
         assert_eq!(meta.external_ids.get("thetvdb").map(String::as_str), Some("81189"));
         assert_eq!(
-            meta.overview.as_deref(),
+            meta.metadata.overview.as_deref(),
             Some("A high school chemistry teacher turns to crime.")
         );
     }

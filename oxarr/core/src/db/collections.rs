@@ -111,9 +111,9 @@ impl Database {
 
 fn chronological_movie_key(movie: &Movie) -> (bool, u16, Option<chrono::NaiveDate>, &str) {
     (
-        movie.year.is_none(),
-        movie.year.unwrap_or(u16::MAX),
-        movie.in_cinemas_date,
-        movie.header.title.as_str(),
+        movie.details.year.is_none(),
+        movie.details.year.unwrap_or(u16::MAX),
+        movie.details.in_cinemas_date,
+        movie.entry.title.as_str(),
     )
 }

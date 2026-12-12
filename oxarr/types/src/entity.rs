@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use strum::{AsRefStr, EnumString};
 use uuid::Uuid;
 
-use crate::media::{Collection, EntityMetadata, ItemHeader, Movie, Series};
+use crate::media::{CatalogEntry, Collection, EntityMetadata, Movie, Series};
 
 /// Discriminant identifying the media kind of a catalog entity.
 #[derive(
@@ -38,58 +38,58 @@ impl CatalogItem {
         }
     }
 
-    pub fn header(&self) -> &ItemHeader {
+    pub fn entry(&self) -> &CatalogEntry {
         match self {
-            Self::Movie(m) => &m.header,
-            Self::Collection(c) => &c.header,
-            Self::Series(s) => &s.header,
+            Self::Movie(m) => &m.entry,
+            Self::Collection(c) => &c.entry,
+            Self::Series(s) => &s.entry,
         }
     }
 
-    pub fn header_mut(&mut self) -> &mut ItemHeader {
+    pub fn entry_mut(&mut self) -> &mut CatalogEntry {
         match self {
-            Self::Movie(m) => &mut m.header,
-            Self::Collection(c) => &mut c.header,
-            Self::Series(s) => &mut s.header,
+            Self::Movie(m) => &mut m.entry,
+            Self::Collection(c) => &mut c.entry,
+            Self::Series(s) => &mut s.entry,
         }
     }
 
     pub fn id(&self) -> Uuid {
-        self.header().id
+        self.entry().id
     }
 
     pub fn library_id(&self) -> Option<Uuid> {
-        self.header().library_id
+        self.entry().library_id
     }
 
     pub fn title(&self) -> &str {
-        &self.header().title
+        &self.entry().title
     }
 
     pub fn monitored(&self) -> bool {
-        self.header().monitored
+        self.entry().monitored
     }
 
     pub fn external_ids(&self) -> &BTreeMap<String, String> {
-        &self.header().external_ids
+        &self.entry().external_ids
     }
 
     pub fn metadata(&self) -> &EntityMetadata {
-        &self.header().metadata
+        &self.entry().metadata
     }
 
     pub fn original_title(&self) -> Option<&str> {
         match self {
-            Self::Movie(m) => m.original_title.as_deref(),
-            Self::Series(s) => s.original_title.as_deref(),
+            Self::Movie(m) => m.details.original_title.as_deref(),
+            Self::Series(s) => s.details.original_title.as_deref(),
             Self::Collection(_) => None,
         }
     }
 
     pub fn original_language(&self) -> Option<&str> {
         match self {
-            Self::Movie(m) => m.original_language.as_deref(),
-            Self::Series(s) => s.original_language.as_deref(),
+            Self::Movie(m) => m.details.original_language.as_deref(),
+            Self::Series(s) => s.details.original_language.as_deref(),
             Self::Collection(_) => None,
         }
     }

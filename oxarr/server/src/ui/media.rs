@@ -37,10 +37,10 @@ pub fn media_cards(entities: &[CatalogItem]) -> Markup {
                             p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 0.75rem;" {
                                 @match item {
                                     CatalogItem::Movie(m) => {
-                                        (m.year.map(|y| y.to_string()).unwrap_or_default())
+                                        (m.details.year.map(|y| y.to_string()).unwrap_or_default())
                                     }
                                     CatalogItem::Series(s) => {
-                                        (s.year.map(|y| y.to_string()).unwrap_or_default())
+                                        (s.details.year.map(|y| y.to_string()).unwrap_or_default())
                                     }
                                     CatalogItem::Collection(_) => ""
                                 }
@@ -110,12 +110,15 @@ pub fn library_media_page(library: &Library, entities: &[CatalogItem], current_u
 pub fn media_detail_page(entity: &CatalogItem, assets: &[MediaAsset], current_user: &User) -> Markup {
     let (year_display, runtime_display) = match entity {
         CatalogItem::Movie(m) => (
-            m.year.map(|y| y.to_string()).unwrap_or_default(),
-            m.runtime_minutes.map(|r| format!("{r}m")).unwrap_or_default(),
+            m.details.year.map(|y| y.to_string()).unwrap_or_default(),
+            m.details
+                .runtime_minutes
+                .map(|r| format!("{r}m"))
+                .unwrap_or_default(),
         ),
         CatalogItem::Series(s) => (
-            s.year.map(|y| y.to_string()).unwrap_or_default(),
-            s.status.clone().unwrap_or_default(),
+            s.details.year.map(|y| y.to_string()).unwrap_or_default(),
+            s.details.status.clone().unwrap_or_default(),
         ),
         CatalogItem::Collection(_) => ("".to_owned(), "".to_owned()),
     };

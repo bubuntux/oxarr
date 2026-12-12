@@ -4,7 +4,8 @@ use anyhow::{Context, Result};
 use async_trait::async_trait;
 use chrono::NaiveDate;
 use oxarr_types::{
-    CollectionSummary, EntityKind, MovieMetadata, ProviderMediaMetadata, SearchQuery, SearchResult,
+    CollectionSummary, EntityKind, EntityMetadata, MovieDetails, MovieMetadata,
+    ProviderMediaMetadata, SearchQuery, SearchResult,
 };
 use reqwest::Client;
 use serde::Deserialize;
@@ -138,19 +139,23 @@ impl TmdbProvider {
             provider_id: format!("tmdb:{}", details.id),
             external_ids,
             title: details.title,
-            original_title: details.original_title,
-            original_language: details.original_language,
-            overview: details.overview,
-            poster_url,
-            backdrop_url,
-            genres,
-            year,
-            in_cinemas_date: digital_date,
-            digital_release_date: digital_date,
-            physical_release_date: None,
-            runtime_minutes: details.runtime,
-            certification: None,
-            studio: None,
+            metadata: EntityMetadata {
+                overview: details.overview,
+                poster_url,
+                backdrop_url,
+                genres,
+            },
+            details: MovieDetails {
+                original_title: details.original_title,
+                original_language: details.original_language,
+                year,
+                in_cinemas_date: digital_date,
+                digital_release_date: digital_date,
+                physical_release_date: None,
+                runtime_minutes: details.runtime,
+                certification: None,
+                studio: None,
+            },
             collection,
         }
     }
@@ -281,12 +286,17 @@ mod tests {
         let meta = provider.map_details_to_metadata(details);
 
         assert_eq!(meta.title, "The Matrix");
-        assert_eq!(meta.year, Some(1999));
-        assert_eq!(meta.runtime_minutes, Some(136));
-        assert_eq!(meta.genres, vec!["Action", "Science Fiction"]);
+        assert_eq!(meta.details.year, Some(1999));
+        assert_eq!(meta.details.runtime_minutes, Some(136));
+        assert_eq!(meta.metadata.genres, vec!["Action", "Science Fiction"]);
         assert_eq!(meta.external_ids.get("tmdb").map(String::as_str), Some("603"));
         assert_eq!(meta.external_ids.get("imdb").map(String::as_str), Some("tt0133093"));
-        assert!(meta.poster_url.as_ref().unwrap().contains("f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg"));
+        assert!(meta
+            .metadata
+            .poster_url
+            .as_ref()
+            .unwrap()
+            .contains("f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg"));
         assert_eq!(
             meta.collection.as_ref().map(|c| c.title.as_str()),
             Some("The Matrix Collection")

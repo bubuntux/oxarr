@@ -17,7 +17,8 @@ use oxarr_core::{
     new_id, Database, LibraryScanner, MetadataAggregator, TmdbProvider, TvMazeProvider,
 };
 use oxarr_types::{
-    CatalogItem, ItemHeader, Library, LibraryKind, MediaAsset, MediaInfo, Movie, Series, User,
+    CatalogEntry, CatalogItem, Library, LibraryKind, MediaAsset, MediaInfo, Movie, MovieDetails,
+    ProviderMediaMetadata, Series, SeriesDetails, User,
 };
 use serde::Deserialize;
 use tower_http::trace::TraceLayer;
@@ -632,24 +633,17 @@ async fn scan_library(
             let entity_id = new_id();
 
             let entity_kind = lib_kind.primary_entity_kind();
-            let mut metadata = oxarr_types::EntityMetadata::default();
-            let mut external_ids = std::collections::BTreeMap::new();
-            if let Ok(Some(agg)) = aggregator
+            let agg = aggregator
                 .resolve_and_aggregate(&scanned.parsed.title, scanned.parsed.year, entity_kind)
                 .await
-            {
-                metadata.overview = agg.overview().map(str::to_owned);
-                metadata.poster_url = agg.poster_url().map(str::to_owned);
-                metadata.backdrop_url = agg.backdrop_url().map(str::to_owned);
-                metadata.genres = agg.genres().to_vec();
-                external_ids = agg.external_ids().clone();
-            }
+                .ok()
+                .flatten();
 
             let now = Utc::now();
-            let header = ItemHeader {
+            let make_entry = |title, external_ids, metadata| CatalogEntry {
                 id: entity_id,
                 library_id: Some(id),
-                title: scanned.parsed.title,
+                title,
                 monitored: true,
                 external_ids,
                 metadata,
@@ -657,26 +651,40 @@ async fn scan_library(
                 updated_at: now,
             };
 
-            let item = match lib_kind {
-                LibraryKind::Movie => CatalogItem::Movie(Movie {
-                    header,
-                    original_title: None,
-                    original_language: None,
-                    year: scanned.parsed.year,
-                    in_cinemas_date: None,
-                    digital_release_date: None,
-                    physical_release_date: None,
-                    runtime_minutes: None,
-                    certification: None,
-                    studio: None,
+            let item = match (lib_kind, agg) {
+                (LibraryKind::Movie, Some(ProviderMediaMetadata::Movie(meta))) => {
+                    CatalogItem::Movie(Movie {
+                        entry: make_entry(meta.title, meta.external_ids, meta.metadata),
+                        details: meta.details,
+                    })
+                }
+                (LibraryKind::Series, Some(ProviderMediaMetadata::Series(meta))) => {
+                    CatalogItem::Series(Series {
+                        entry: make_entry(meta.title, meta.external_ids, meta.metadata),
+                        details: meta.details,
+                    })
+                }
+                (LibraryKind::Movie, _) => CatalogItem::Movie(Movie {
+                    entry: make_entry(
+                        scanned.parsed.title,
+                        std::collections::BTreeMap::new(),
+                        oxarr_types::EntityMetadata::default(),
+                    ),
+                    details: MovieDetails {
+                        year: scanned.parsed.year,
+                        ..MovieDetails::default()
+                    },
                 }),
-                LibraryKind::Series => CatalogItem::Series(Series {
-                    header,
-                    original_title: None,
-                    original_language: None,
-                    year: scanned.parsed.year,
-                    status: None,
-                    network: None,
+                (LibraryKind::Series, _) => CatalogItem::Series(Series {
+                    entry: make_entry(
+                        scanned.parsed.title,
+                        std::collections::BTreeMap::new(),
+                        oxarr_types::EntityMetadata::default(),
+                    ),
+                    details: SeriesDetails {
+                        year: scanned.parsed.year,
+                        ..SeriesDetails::default()
+                    },
                 }),
             };
 
@@ -1642,7 +1650,7 @@ mod tests {
         let now = Utc::now();
         let entity_id = new_id();
         let entity = CatalogItem::Movie(Movie {
-            header: ItemHeader {
+            entry: CatalogEntry {
                 id: entity_id,
                 library_id: Some(lib.id),
                 title: "Arrival".to_owned(),
@@ -1652,15 +1660,10 @@ mod tests {
                 created_at: now,
                 updated_at: now,
             },
-            original_title: None,
-            original_language: None,
-            year: Some(2016),
-            in_cinemas_date: None,
-            digital_release_date: None,
-            physical_release_date: None,
-            runtime_minutes: None,
-            certification: None,
-            studio: None,
+            details: MovieDetails {
+                year: Some(2016),
+                ..MovieDetails::default()
+            },
         });
         db.insert_entity(&entity).await.unwrap();
 

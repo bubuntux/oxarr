@@ -128,9 +128,9 @@ mod tests {
 
     use chrono::{NaiveDate, SubsecRound, Utc};
     use oxarr_types::{
-        CatalogItem, Classifier, ClassifierCondition, Collection, EntityKind, EntityMetadata,
-        ItemHeader, Library, LibraryKind, MediaAsset, MediaInfo, MediaStream, MediaStreamKind,
-        Movie,
+        CatalogEntry, CatalogItem, Classifier, ClassifierCondition, ClassifierRule, Collection,
+        EntityKind, EntityMetadata, Library, LibraryKind, MatchMode, MediaAsset, MediaInfo,
+        MediaStream, MediaStreamKind, Movie, MovieDetails, TextField, TextMatch,
     };
     use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
@@ -140,8 +140,8 @@ mod tests {
         Utc::now().trunc_subsecs(3)
     }
 
-    fn sample_header(id: Uuid, title: &str, now: chrono::DateTime<Utc>) -> ItemHeader {
-        ItemHeader {
+    fn sample_entry(id: Uuid, title: &str, now: chrono::DateTime<Utc>) -> CatalogEntry {
+        CatalogEntry {
             id,
             library_id: None,
             title: title.to_owned(),
@@ -155,16 +155,11 @@ mod tests {
 
     fn sample_movie(id: Uuid, title: &str, year: Option<u16>, now: chrono::DateTime<Utc>) -> Movie {
         Movie {
-            header: sample_header(id, title, now),
-            original_title: None,
-            original_language: None,
-            year,
-            in_cinemas_date: None,
-            digital_release_date: None,
-            physical_release_date: None,
-            runtime_minutes: None,
-            certification: None,
-            studio: None,
+            entry: sample_entry(id, title, now),
+            details: MovieDetails {
+                year,
+                ..MovieDetails::default()
+            },
         }
     }
 
@@ -224,11 +219,14 @@ mod tests {
         let classifier_2160p = Classifier {
             id: new_id(),
             name: "2160p".to_owned(),
-            conditions: vec![ClassifierCondition::Regex {
-                pattern: r"\b(2160p|4k|uhd)\b".to_owned(),
+            rules: vec![ClassifierRule {
+                condition: ClassifierCondition::Text {
+                    field: TextField::ReleaseTitle,
+                    matcher: TextMatch::Regex(r"\b(2160p|4k|uhd)\b".to_owned()),
+                },
                 negate: false,
             }],
-            match_all: true,
+            match_mode: MatchMode::All,
             created_at: now,
             updated_at: now,
         };
@@ -246,35 +244,35 @@ mod tests {
 
         let collection_id = new_id();
         let mut matrix_collection = Collection {
-            header: sample_header(collection_id, "The Matrix Collection", now),
+            entry: sample_entry(collection_id, "The Matrix Collection", now),
         };
-        matrix_collection.header.library_id = Some(movie_lib.id);
-        matrix_collection.header.external_ids =
+        matrix_collection.entry.library_id = Some(movie_lib.id);
+        matrix_collection.entry.external_ids =
             BTreeMap::from([("tmdb".to_owned(), "2344".to_owned())]);
 
         let matrix_1_id = new_id();
         let mut matrix_1 = sample_movie(matrix_1_id, "The Matrix", Some(1999), now);
-        matrix_1.header.library_id = Some(movie_lib.id);
-        matrix_1.original_language = Some("en".to_owned());
-        matrix_1.in_cinemas_date = NaiveDate::from_ymd_opt(1999, 3, 31);
-        matrix_1.physical_release_date = NaiveDate::from_ymd_opt(1999, 9, 21);
-        matrix_1.runtime_minutes = Some(136);
-        matrix_1.certification = Some("R".to_owned());
-        matrix_1.studio = Some("Warner Bros.".to_owned());
-        matrix_1.header.metadata.genres = vec!["Sci-Fi".to_owned(), "Action".to_owned()];
-        matrix_1.header.external_ids = BTreeMap::from([
+        matrix_1.entry.library_id = Some(movie_lib.id);
+        matrix_1.details.original_language = Some("en".to_owned());
+        matrix_1.details.in_cinemas_date = NaiveDate::from_ymd_opt(1999, 3, 31);
+        matrix_1.details.physical_release_date = NaiveDate::from_ymd_opt(1999, 9, 21);
+        matrix_1.details.runtime_minutes = Some(136);
+        matrix_1.details.certification = Some("R".to_owned());
+        matrix_1.details.studio = Some("Warner Bros.".to_owned());
+        matrix_1.entry.metadata.genres = vec!["Sci-Fi".to_owned(), "Action".to_owned()];
+        matrix_1.entry.external_ids = BTreeMap::from([
             ("tmdb".to_owned(), "603".to_owned()),
             ("imdb".to_owned(), "tt0133093".to_owned()),
         ]);
 
         let matrix_2_id = new_id();
         let mut matrix_2 = sample_movie(matrix_2_id, "The Matrix Reloaded", Some(2003), now);
-        matrix_2.header.library_id = Some(movie_lib.id);
-        matrix_2.in_cinemas_date = NaiveDate::from_ymd_opt(2003, 5, 15);
+        matrix_2.entry.library_id = Some(movie_lib.id);
+        matrix_2.details.in_cinemas_date = NaiveDate::from_ymd_opt(2003, 5, 15);
 
         let standalone_id = new_id();
         let mut standalone = sample_movie(standalone_id, "Inception", Some(2010), now);
-        standalone.header.library_id = Some(movie_lib.id);
+        standalone.entry.library_id = Some(movie_lib.id);
 
         db.insert_entities_batch(&[
             CatalogItem::from(matrix_collection.clone()),
@@ -311,7 +309,7 @@ mod tests {
 
         let col_movies = db.list_collection_movies(collection_id).await.unwrap();
         assert_eq!(
-            col_movies.iter().map(|m| m.header.id).collect::<Vec<_>>(),
+            col_movies.iter().map(|m| m.entry.id).collect::<Vec<_>>(),
             vec![matrix_1_id, matrix_2_id],
             "collection movies must sort chronologically"
         );
@@ -389,7 +387,7 @@ mod tests {
         let now = sample_timestamp();
 
         let mut movie_1 = sample_movie(new_id(), "The Matrix", Some(1999), now);
-        movie_1.header.external_ids = BTreeMap::from([("tmdb".to_owned(), "603".to_owned())]);
+        movie_1.entry.external_ids = BTreeMap::from([("tmdb".to_owned(), "603".to_owned())]);
         let movie_1_item = CatalogItem::from(movie_1);
         db.insert_entity(&movie_1_item)
             .await
@@ -397,9 +395,9 @@ mod tests {
 
         // Same TMDB integer ID ("603") on Collection must succeed (separate namespace per entity_kind)
         let mut collection_603 = Collection {
-            header: sample_header(new_id(), "Collection 603", now),
+            entry: sample_entry(new_id(), "Collection 603", now),
         };
-        collection_603.header.external_ids =
+        collection_603.entry.external_ids =
             BTreeMap::from([("tmdb".to_owned(), "603".to_owned())]);
         db.insert_entity(&CatalogItem::from(collection_603))
             .await
@@ -415,8 +413,8 @@ mod tests {
 
         // Duplicate (entity_kind = movie, provider = tmdb, external_id = 603) must fail and roll back
         let mut duplicate_movie_ext = movie_1_item;
-        duplicate_movie_ext.header_mut().id = new_id();
-        duplicate_movie_ext.header_mut().title = "The Matrix Duplicate".to_owned();
+        duplicate_movie_ext.entry_mut().id = new_id();
+        duplicate_movie_ext.entry_mut().title = "The Matrix Duplicate".to_owned();
         assert!(db.insert_entity(&duplicate_movie_ext).await.is_err());
         assert!(db
             .get_entity(duplicate_movie_ext.id())
@@ -645,8 +643,8 @@ mod tests {
         assert_eq!(fetched.root_path, "/media/movies-4k");
 
         let mut movie = sample_movie(new_id(), "Dune", Some(2021), now);
-        movie.header.library_id = Some(lib.id);
-        let movie_id = movie.header.id;
+        movie.entry.library_id = Some(lib.id);
+        let movie_id = movie.entry.id;
         db.insert_entity(&CatalogItem::from(movie)).await.unwrap();
 
         let asset = MediaAsset {

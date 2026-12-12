@@ -9,12 +9,16 @@ pub mod user;
 pub use asset::{MediaAsset, MediaChapter, MediaInfo, MediaStream, MediaStreamKind};
 pub use entity::{CatalogItem, EntityKind};
 pub use library::{Library, LibraryKind};
-pub use media::{Collection, EntityMetadata, ItemHeader, Movie, Series};
+pub use media::{
+    CatalogEntry, Collection, EntityMetadata, Movie, MovieDetails, Series, SeriesDetails,
+};
 pub use provider::{
     CollectionMetadata, CollectionSummary, MovieMetadata, ProviderMediaMetadata, SearchQuery,
     SearchResult, SeriesMetadata,
 };
-pub use quality::{Classifier, ClassifierCondition};
+pub use quality::{
+    Classifier, ClassifierCondition, ClassifierRule, MatchMode, NumericField, TextField, TextMatch,
+};
 pub use strum::VariantArray;
 pub use user::User;
 
@@ -26,9 +30,9 @@ mod tests {
     use chrono::Utc;
     use uuid::Uuid;
 
-    fn sample_header(title: &str) -> ItemHeader {
+    fn sample_entry(title: &str) -> CatalogEntry {
         let now = Utc::now();
-        ItemHeader {
+        CatalogEntry {
             id: Uuid::nil(),
             library_id: None,
             title: title.to_owned(),
@@ -64,29 +68,30 @@ mod tests {
     #[test]
     fn catalog_item_json_round_trip() {
         let movie = CatalogItem::from(Movie {
-            header: sample_header("The Matrix"),
-            original_title: None,
-            original_language: Some("en".to_owned()),
-            year: Some(1999),
-            in_cinemas_date: None,
-            digital_release_date: None,
-            physical_release_date: None,
-            runtime_minutes: Some(136),
-            certification: Some("R".to_owned()),
-            studio: Some("Warner Bros.".to_owned()),
+            entry: sample_entry("The Matrix"),
+            details: MovieDetails {
+                original_language: Some("en".to_owned()),
+                year: Some(1999),
+                runtime_minutes: Some(136),
+                certification: Some("R".to_owned()),
+                studio: Some("Warner Bros.".to_owned()),
+                ..MovieDetails::default()
+            },
         });
 
         let collection = CatalogItem::from(Collection {
-            header: sample_header("The Matrix Collection"),
+            entry: sample_entry("The Matrix Collection"),
         });
 
         let series = CatalogItem::from(Series {
-            header: sample_header("Breaking Bad"),
-            original_title: None,
-            original_language: Some("en".to_owned()),
-            year: Some(2008),
-            status: Some("Ended".to_owned()),
-            network: Some("AMC".to_owned()),
+            entry: sample_entry("Breaking Bad"),
+            details: SeriesDetails {
+                original_language: Some("en".to_owned()),
+                year: Some(2008),
+                status: Some("Ended".to_owned()),
+                network: Some("AMC".to_owned()),
+                ..SeriesDetails::default()
+            },
         });
 
         assert_eq!(movie.kind(), EntityKind::Movie);
@@ -106,19 +111,24 @@ mod tests {
         let classifier = Classifier {
             id: Uuid::nil(),
             name: "Remux 2160p".to_owned(),
-            conditions: vec![
-                ClassifierCondition::TextProperty {
-                    property: "source".to_owned(),
-                    pattern: "remux".to_owned(),
+            rules: vec![
+                ClassifierRule {
+                    condition: ClassifierCondition::Text {
+                        field: TextField::Source,
+                        matcher: TextMatch::Exact("remux".to_owned()),
+                    },
                     negate: false,
                 },
-                ClassifierCondition::NumericProperty {
-                    property: "height".to_owned(),
-                    min: Some(2160),
-                    max: None,
+                ClassifierRule {
+                    condition: ClassifierCondition::Numeric {
+                        field: NumericField::Height,
+                        min: Some(2160),
+                        max: None,
+                    },
+                    negate: false,
                 },
             ],
-            match_all: true,
+            match_mode: MatchMode::All,
             created_at: Utc::now(),
             updated_at: Utc::now(),
         };

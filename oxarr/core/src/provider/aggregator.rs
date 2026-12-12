@@ -2,9 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use anyhow::Result;
-use oxarr_types::{
-    EntityKind, MovieMetadata, ProviderMediaMetadata, SearchQuery, SearchResult, SeriesMetadata,
-};
+use oxarr_types::{EntityKind, EntityMetadata, ProviderMediaMetadata, SearchQuery, SearchResult};
 
 use super::MetadataProvider;
 
@@ -164,64 +162,28 @@ impl MetadataAggregator {
 
 /// Merges secondary provider details into primary metadata without clobbering existing values.
 fn merge_metadata(primary: &mut ProviderMediaMetadata, secondary: ProviderMediaMetadata) {
-    match (primary, secondary) {
-        (
-            ProviderMediaMetadata::Movie(ref mut p),
-            ProviderMediaMetadata::Movie(s),
-        ) => {
-            merge_movie(p, *s);
-        }
-        (
-            ProviderMediaMetadata::Series(ref mut p),
-            ProviderMediaMetadata::Series(s),
-        ) => {
-            merge_series(p, *s);
-        }
-        _ => {}
+    let (sec_ext_ids, sec_meta) = match secondary {
+        ProviderMediaMetadata::Movie(s) => (s.external_ids, s.metadata),
+        ProviderMediaMetadata::Series(s) => (s.external_ids, s.metadata),
+        ProviderMediaMetadata::Collection(s) => (s.external_ids, s.metadata),
+    };
+
+    for (k, v) in sec_ext_ids {
+        primary.external_ids_mut().entry(k).or_insert(v);
     }
+    merge_entity_metadata(primary.metadata_mut(), sec_meta);
 }
 
-fn merge_movie(primary: &mut MovieMetadata, secondary: MovieMetadata) {
-    // Merge external IDs
-    for (k, v) in secondary.external_ids {
-        primary.external_ids.entry(k).or_insert(v);
-    }
-    // Fill missing overview
+fn merge_entity_metadata(primary: &mut EntityMetadata, secondary: EntityMetadata) {
     if primary.overview.is_none() {
         primary.overview = secondary.overview;
     }
-    // Fill missing images
     if primary.poster_url.is_none() {
         primary.poster_url = secondary.poster_url;
     }
     if primary.backdrop_url.is_none() {
         primary.backdrop_url = secondary.backdrop_url;
     }
-    // Union genres
-    for g in secondary.genres {
-        if !primary.genres.contains(&g) {
-            primary.genres.push(g);
-        }
-    }
-}
-
-fn merge_series(primary: &mut SeriesMetadata, secondary: SeriesMetadata) {
-    // Merge external IDs
-    for (k, v) in secondary.external_ids {
-        primary.external_ids.entry(k).or_insert(v);
-    }
-    // Fill missing overview
-    if primary.overview.is_none() {
-        primary.overview = secondary.overview;
-    }
-    // Fill missing images
-    if primary.poster_url.is_none() {
-        primary.poster_url = secondary.poster_url;
-    }
-    if primary.backdrop_url.is_none() {
-        primary.backdrop_url = secondary.backdrop_url;
-    }
-    // Union genres
     for g in secondary.genres {
         if !primary.genres.contains(&g) {
             primary.genres.push(g);
@@ -270,23 +232,21 @@ mod tests {
                 external_ids.insert("imdb".to_owned(), "tt0133093".to_owned());
             }
 
-            Ok(ProviderMediaMetadata::Movie(Box::new(MovieMetadata {
+            Ok(ProviderMediaMetadata::Movie(Box::new(oxarr_types::MovieMetadata {
                 provider_id: format!("{}:{}", self.id, external_id),
                 external_ids,
                 title: "The Matrix".to_owned(),
-                original_title: None,
-                original_language: None,
-                overview: Some(format!("Overview from {}", self.id)),
-                poster_url: Some(format!("https://example.com/{}.jpg", self.id)),
-                backdrop_url: None,
-                genres: vec![format!("{}-Genre", self.id)],
-                year: Some(1999),
-                in_cinemas_date: None,
-                digital_release_date: None,
-                physical_release_date: None,
-                runtime_minutes: Some(136),
-                certification: None,
-                studio: None,
+                metadata: EntityMetadata {
+                    overview: Some(format!("Overview from {}", self.id)),
+                    poster_url: Some(format!("https://example.com/{}.jpg", self.id)),
+                    backdrop_url: None,
+                    genres: vec![format!("{}-Genre", self.id)],
+                },
+                details: oxarr_types::MovieDetails {
+                    year: Some(1999),
+                    runtime_minutes: Some(136),
+                    ..Default::default()
+                },
                 collection: None,
             })))
         }

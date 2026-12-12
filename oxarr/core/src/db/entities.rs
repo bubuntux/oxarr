@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
-use oxarr_types::{CatalogItem, Collection, EntityKind, ItemHeader, Movie, Series};
+use oxarr_types::{
+    CatalogEntry, CatalogItem, Collection, EntityKind, Movie, MovieDetails, Series, SeriesDetails,
+};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseTransaction, EntityTrait, LoaderTrait,
     QueryFilter, QueryOrder, Set, TransactionTrait,
@@ -57,7 +59,7 @@ pub(super) async fn hydrate_entities<C: ConnectionTrait>(
             .map(|row| (row.provider, row.external_id))
             .collect();
 
-        let header = ItemHeader {
+        let entry = CatalogEntry {
             id,
             library_id: base.library_id,
             title: base.title,
@@ -83,31 +85,33 @@ pub(super) async fn hydrate_entities<C: ConnectionTrait>(
                     .transpose()
                     .with_context(|| format!("negative runtime_minutes on movie {id}"))?;
                 CatalogItem::Movie(Movie {
-                    header,
-                    original_title: base.original_title,
-                    original_language: base.original_language,
-                    year,
-                    in_cinemas_date: m.in_cinemas_date,
-                    digital_release_date: m.digital_release_date,
-                    physical_release_date: m.physical_release_date,
-                    runtime_minutes,
-                    certification: m.certification,
-                    studio: m.studio,
+                    entry,
+                    details: MovieDetails {
+                        original_title: base.original_title,
+                        original_language: base.original_language,
+                        year,
+                        in_cinemas_date: m.in_cinemas_date,
+                        digital_release_date: m.digital_release_date,
+                        physical_release_date: m.physical_release_date,
+                        runtime_minutes,
+                        certification: m.certification,
+                        studio: m.studio,
+                    },
                 })
             }
             DbEntityKind::Collection => {
                 let _c = collection_opt.with_context(|| {
                     format!("missing collections row for collection entity {id}")
                 })?;
-                CatalogItem::Collection(Collection { header })
+                CatalogItem::Collection(Collection { entry })
             }
             DbEntityKind::Series => CatalogItem::Series(Series {
-                header,
-                original_title: base.original_title,
-                original_language: base.original_language,
-                year: None,
-                status: None,
-                network: None,
+                entry,
+                details: SeriesDetails {
+                    original_title: base.original_title,
+                    original_language: base.original_language,
+                    ..SeriesDetails::default()
+                },
             }),
         };
 
@@ -121,20 +125,21 @@ async fn insert_subtype_in_tx(tx: &DatabaseTransaction, item: &CatalogItem) -> R
     let entity_id = item.id();
     match item {
         CatalogItem::Movie(m) => {
-            let runtime_minutes = m
+            let d = &m.details;
+            let runtime_minutes = d
                 .runtime_minutes
                 .map(i32::try_from)
                 .transpose()
                 .context("movie runtime_minutes exceeds i32::MAX")?;
             let active = movie::ActiveModel {
                 entity_id: Set(entity_id),
-                year: Set(m.year.map(i32::from)),
-                in_cinemas_date: Set(m.in_cinemas_date),
-                digital_release_date: Set(m.digital_release_date),
-                physical_release_date: Set(m.physical_release_date),
+                year: Set(d.year.map(i32::from)),
+                in_cinemas_date: Set(d.in_cinemas_date),
+                digital_release_date: Set(d.digital_release_date),
+                physical_release_date: Set(d.physical_release_date),
                 runtime_minutes: Set(runtime_minutes),
-                certification: Set(m.certification.clone()),
-                studio: Set(m.studio.clone()),
+                certification: Set(d.certification.clone()),
+                studio: Set(d.studio.clone()),
             };
             movie::Entity::insert(active)
                 .exec(tx)
@@ -182,29 +187,29 @@ async fn insert_external_ids_in_tx(
 }
 
 async fn insert_item_in_tx(tx: &DatabaseTransaction, item: &CatalogItem) -> Result<()> {
-    let header = item.header();
+    let entry = item.entry();
     let kind = item.kind();
 
     let base = entity::ActiveModel {
-        id: Set(header.id),
-        library_id: Set(header.library_id),
+        id: Set(entry.id),
+        library_id: Set(entry.library_id),
         kind: Set(kind.into()),
-        title: Set(header.title.clone()),
+        title: Set(entry.title.clone()),
         original_title: Set(item.original_title().map(str::to_owned)),
         original_language: Set(item.original_language().map(str::to_owned)),
-        monitored: Set(header.monitored),
-        metadata_json: Set(DbEntityMetadata(header.metadata.clone())),
-        created_at: Set(header.created_at),
-        updated_at: Set(header.updated_at),
+        monitored: Set(entry.monitored),
+        metadata_json: Set(DbEntityMetadata(entry.metadata.clone())),
+        created_at: Set(entry.created_at),
+        updated_at: Set(entry.updated_at),
     };
 
     entity::Entity::insert(base)
         .exec(tx)
         .await
-        .with_context(|| format!("failed to insert entity base record for {}", header.id))?;
+        .with_context(|| format!("failed to insert entity base record for {}", entry.id))?;
 
     insert_subtype_in_tx(tx, item).await?;
-    insert_external_ids_in_tx(tx, header.id, kind, &header.external_ids).await?;
+    insert_external_ids_in_tx(tx, entry.id, kind, &entry.external_ids).await?;
     Ok(())
 }
 
@@ -312,10 +317,10 @@ impl Database {
     /// with `(id, kind)` exists.
     pub async fn update_entity(&self, item: &CatalogItem) -> Result<bool> {
         let tx = self.conn.begin().await?;
-        let header = item.header();
+        let entry = item.entry();
         let kind = item.kind();
 
-        let Some(existing) = entity::Entity::find_by_id(header.id)
+        let Some(existing) = entity::Entity::find_by_id(entry.id)
             .filter(entity::Column::Kind.eq(DbEntityKind::from(kind)))
             .one(&tx)
             .await?
@@ -324,37 +329,38 @@ impl Database {
         };
 
         let mut active: entity::ActiveModel = existing.into();
-        active.library_id = Set(header.library_id);
-        active.title = Set(header.title.clone());
+        active.library_id = Set(entry.library_id);
+        active.title = Set(entry.title.clone());
         active.original_title = Set(item.original_title().map(str::to_owned));
         active.original_language = Set(item.original_language().map(str::to_owned));
-        active.monitored = Set(header.monitored);
-        active.metadata_json = Set(DbEntityMetadata(header.metadata.clone()));
-        active.updated_at = Set(header.updated_at);
+        active.monitored = Set(entry.monitored);
+        active.metadata_json = Set(DbEntityMetadata(entry.metadata.clone()));
+        active.updated_at = Set(entry.updated_at);
         active.update(&tx).await?;
 
         match item {
             CatalogItem::Movie(m) => {
-                let runtime_minutes = m
+                let d = &m.details;
+                let runtime_minutes = d
                     .runtime_minutes
                     .map(i32::try_from)
                     .transpose()
                     .context("movie runtime_minutes exceeds i32::MAX")?;
                 let active_movie = movie::ActiveModel {
-                    entity_id: Set(header.id),
-                    year: Set(m.year.map(i32::from)),
-                    in_cinemas_date: Set(m.in_cinemas_date),
-                    digital_release_date: Set(m.digital_release_date),
-                    physical_release_date: Set(m.physical_release_date),
+                    entity_id: Set(entry.id),
+                    year: Set(d.year.map(i32::from)),
+                    in_cinemas_date: Set(d.in_cinemas_date),
+                    digital_release_date: Set(d.digital_release_date),
+                    physical_release_date: Set(d.physical_release_date),
                     runtime_minutes: Set(runtime_minutes),
-                    certification: Set(m.certification.clone()),
-                    studio: Set(m.studio.clone()),
+                    certification: Set(d.certification.clone()),
+                    studio: Set(d.studio.clone()),
                 };
                 active_movie.update(&tx).await?;
             }
             CatalogItem::Collection(_) => {
                 let active_col = collection::ActiveModel {
-                    entity_id: Set(header.id),
+                    entity_id: Set(entry.id),
                 };
                 active_col.update(&tx).await?;
             }
@@ -362,10 +368,10 @@ impl Database {
         }
 
         entity_external_id::Entity::delete_many()
-            .filter(entity_external_id::Column::EntityId.eq(header.id))
+            .filter(entity_external_id::Column::EntityId.eq(entry.id))
             .exec(&tx)
             .await?;
-        insert_external_ids_in_tx(&tx, header.id, kind, &header.external_ids).await?;
+        insert_external_ids_in_tx(&tx, entry.id, kind, &entry.external_ids).await?;
 
         tx.commit().await?;
         Ok(true)
