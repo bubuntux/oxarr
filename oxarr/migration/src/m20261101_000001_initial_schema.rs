@@ -68,7 +68,7 @@ impl MigrationTrait for Migration {
                         ColumnDef::new(Libraries::Kind)
                             .string()
                             .not_null()
-                            .check(Expr::col(Libraries::Kind).is_in(["movie", "collection"])),
+                            .check(Expr::col(Libraries::Kind).is_in(["movie", "series"])),
                     )
                     .col(
                         ColumnDef::new(Libraries::RootPath)
@@ -100,7 +100,9 @@ impl MigrationTrait for Migration {
                         ColumnDef::new(Entities::Kind)
                             .string()
                             .not_null()
-                            .check(Expr::col(Entities::Kind).is_in(["movie", "collection"])),
+                            .check(
+                                Expr::col(Entities::Kind).is_in(["movie", "collection", "series"]),
+                            ),
                     )
                     .col(ColumnDef::new(Entities::Title).string().not_null())
                     .col(ColumnDef::new(Entities::OriginalTitle).string())
@@ -186,7 +188,7 @@ impl MigrationTrait for Migration {
                             .not_null()
                             .check(
                                 Expr::col(EntityExternalIds::EntityKind)
-                                    .is_in(["movie", "collection"]),
+                                    .is_in(["movie", "collection", "series"]),
                             ),
                     )
                     .col(
@@ -326,6 +328,16 @@ impl MigrationTrait for Migration {
             .await?;
 
         manager
+            .create_index(
+                Index::create()
+                    .name("idx_collection_movies_movie")
+                    .table(CollectionMovies::Table)
+                    .col(CollectionMovies::MovieId)
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
             .create_table(
                 Table::create()
                     .table(MediaAssets::Table)
@@ -419,6 +431,10 @@ impl MigrationTrait for Migration {
                     ON entities(monitored, kind)
                     WHERE monitored = 1;
 
+                CREATE INDEX idx_media_assets_hash_blake3
+                    ON media_assets(hash_blake3)
+                    WHERE hash_blake3 IS NOT NULL;
+
                 CREATE TRIGGER trg_cleanup_orphaned_media_assets
                 AFTER DELETE ON entity_assets
                 WHEN NOT EXISTS (SELECT 1 FROM entity_assets WHERE asset_id = OLD.asset_id)
@@ -466,6 +482,16 @@ impl MigrationTrait for Migration {
                             .to(Libraries::Table, Libraries::Id)
                             .on_delete(ForeignKeyAction::Cascade),
                     )
+                    .to_owned(),
+            )
+            .await?;
+
+        manager
+            .create_index(
+                Index::create()
+                    .name("idx_user_libraries_library")
+                    .table(UserLibraries::Table)
+                    .col(UserLibraries::LibraryId)
                     .to_owned(),
             )
             .await?;

@@ -7,7 +7,7 @@ license-file.workspace = true
 [features]
 # Enables the standalone migration CLI (`up`, `down`, `status`, `fresh`, `generate`, ...).
 # Kept off by default so embedding `Migrator` in the daemon does not pull in clap / sea-orm-cli.
-cli = ["sea-orm-migration/cli"]
+cli = ["sea-orm-migration/cli", "dep:tokio"]
 
 [[bin]]
 name = "oxarr-migration"
@@ -23,4 +23,4 @@ sea-orm-migration = { version = "2.0", default-features = false, features = [
     "with-json",
     "with-uuid",
 ] }
-tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio = { workspace = true, optional = true, features = ["macros", "rt-multi-thread"] }
