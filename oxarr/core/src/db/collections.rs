@@ -1,5 +1,5 @@
-use anyhow::{Context, Result};
-use oxarr_types::{Entity, EntityDetails};
+use anyhow::{anyhow, Context, Result};
+use oxarr_types::{Collection, Movie};
 use sea_orm::sea_query::{OnConflict, SelectStatement};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, Set};
 use uuid::Uuid;
@@ -68,20 +68,28 @@ impl Database {
         Ok(res.rows_affected > 0)
     }
 
-    pub async fn list_collection_movies(&self, collection_id: Uuid) -> Result<Vec<Entity>> {
+    pub async fn list_collection_movies(&self, collection_id: Uuid) -> Result<Vec<Movie>> {
         let base_models = entity::Entity::find()
             .filter(entity::Column::Id.in_subquery(movie_ids_in_collection(collection_id)))
             .all(&self.conn)
             .await
             .with_context(|| format!("failed to list movies in collection {collection_id}"))?;
 
-        let mut movies = hydrate_entities(&self.conn, base_models).await?;
+        let mut movies: Vec<Movie> = hydrate_entities(&self.conn, base_models)
+            .await?
+            .into_iter()
+            .map(|item| {
+                item.into_movie()
+                    .map_err(|other| anyhow!("non-movie entity {} in collection {collection_id}", other.id()))
+            })
+            .collect::<Result<_>>()?;
+
         movies.sort_by(|a, b| chronological_movie_key(a).cmp(&chronological_movie_key(b)));
 
         Ok(movies)
     }
 
-    pub async fn list_movie_collections(&self, movie_id: Uuid) -> Result<Vec<Entity>> {
+    pub async fn list_movie_collections(&self, movie_id: Uuid) -> Result<Vec<Collection>> {
         let base_models = entity::Entity::find()
             .filter(entity::Column::Id.in_subquery(collection_ids_of_movie(movie_id)))
             .order_by_asc(entity::Column::Title)
@@ -89,19 +97,23 @@ impl Database {
             .await
             .with_context(|| format!("failed to list collections for movie {movie_id}"))?;
 
-        hydrate_entities(&self.conn, base_models).await
+        hydrate_entities(&self.conn, base_models)
+            .await?
+            .into_iter()
+            .map(|item| {
+                item.into_collection().map_err(|other| {
+                    anyhow!("non-collection entity {} linked to movie {movie_id}", other.id())
+                })
+            })
+            .collect()
     }
 }
 
-fn chronological_movie_key(entity: &Entity) -> (bool, u16, Option<chrono::NaiveDate>, &str) {
-    match &entity.details {
-        EntityDetails::Movie(m) => (
-            m.year.is_none(),
-            m.year.unwrap_or(u16::MAX),
-            m.in_cinemas_date,
-            entity.title.as_str(),
-        ),
-        EntityDetails::Collection(_) => (true, u16::MAX, None, entity.title.as_str()),
-        EntityDetails::Series(_) => (true, u16::MAX, None, entity.title.as_str()),
-    }
+fn chronological_movie_key(movie: &Movie) -> (bool, u16, Option<chrono::NaiveDate>, &str) {
+    (
+        movie.year.is_none(),
+        movie.year.unwrap_or(u16::MAX),
+        movie.in_cinemas_date,
+        movie.header.title.as_str(),
+    )
 }

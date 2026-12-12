@@ -1,8 +1,37 @@
-use chrono::NaiveDate;
-use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct MovieDetails {
+use chrono::{DateTime, NaiveDate, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntityMetadata {
+    pub overview: Option<String>,
+    pub poster_url: Option<String>,
+    pub backdrop_url: Option<String>,
+    pub genres: Vec<String>,
+}
+
+/// Shared catalog identity and presentation fields common to all catalog items.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemHeader {
+    pub id: Uuid,
+    pub library_id: Option<Uuid>,
+    pub title: String,
+    pub monitored: bool,
+    /// External provider -> identifier map (e.g. `{"tmdb": "603", "imdb": "tt0133093"}`).
+    pub external_ids: BTreeMap<String, String>,
+    pub metadata: EntityMetadata,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Movie {
+    pub header: ItemHeader,
+    pub original_title: Option<String>,
+    /// BCP-47 / ISO-639 language tag of the original work (e.g. `"en"`, `"ja"`, `"ko"`).
+    pub original_language: Option<String>,
     pub year: Option<u16>,
     pub in_cinemas_date: Option<NaiveDate>,
     pub digital_release_date: Option<NaiveDate>,
@@ -12,5 +41,18 @@ pub struct MovieDetails {
     pub studio: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct CollectionDetails {}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Collection {
+    pub header: ItemHeader,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Series {
+    pub header: ItemHeader,
+    pub original_title: Option<String>,
+    /// BCP-47 / ISO-639 language tag of the original work (e.g. `"en"`, `"ja"`, `"ko"`).
+    pub original_language: Option<String>,
+    pub year: Option<u16>,
+    pub status: Option<String>,
+    pub network: Option<String>,
+}

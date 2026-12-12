@@ -9,7 +9,7 @@ default = ["tokio"]
 tokio = ["dep:tokio"]
 
 [dependencies]
-anyhow.workspace = true
+oxarr-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, optional = true, features = ["process", "time"] }

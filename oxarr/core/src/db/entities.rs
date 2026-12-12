@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
-use oxarr_types::{CollectionDetails, Entity, EntityDetails, EntityKind, MovieDetails};
+use oxarr_types::{CatalogItem, Collection, EntityKind, ItemHeader, Movie, Series};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseTransaction, EntityTrait, LoaderTrait,
     QueryFilter, QueryOrder, Set, TransactionTrait,
@@ -17,7 +17,7 @@ use super::Database;
 pub(super) async fn hydrate_entities<C: ConnectionTrait>(
     conn: &C,
     base_models: Vec<entity::Model>,
-) -> Result<Vec<Entity>> {
+) -> Result<Vec<CatalogItem>> {
     if base_models.is_empty() {
         return Ok(Vec::new());
     }
@@ -52,7 +52,23 @@ pub(super) async fn hydrate_entities<C: ConnectionTrait>(
         .zip(ext_id_groups)
     {
         let id = base.id;
-        let details = match base.kind {
+        let external_ids: BTreeMap<String, String> = ext_rows
+            .into_iter()
+            .map(|row| (row.provider, row.external_id))
+            .collect();
+
+        let header = ItemHeader {
+            id,
+            library_id: base.library_id,
+            title: base.title,
+            monitored: base.monitored,
+            external_ids,
+            metadata: base.metadata_json.0,
+            created_at: base.created_at,
+            updated_at: base.updated_at,
+        };
+
+        let item = match base.kind {
             DbEntityKind::Movie => {
                 let m = movie_opt
                     .with_context(|| format!("missing movies row for movie entity {id}"))?;
@@ -66,7 +82,10 @@ pub(super) async fn hydrate_entities<C: ConnectionTrait>(
                     .map(u32::try_from)
                     .transpose()
                     .with_context(|| format!("negative runtime_minutes on movie {id}"))?;
-                EntityDetails::Movie(MovieDetails {
+                CatalogItem::Movie(Movie {
+                    header,
+                    original_title: base.original_title,
+                    original_language: base.original_language,
                     year,
                     in_cinemas_date: m.in_cinemas_date,
                     digital_release_date: m.digital_release_date,
@@ -80,44 +99,28 @@ pub(super) async fn hydrate_entities<C: ConnectionTrait>(
                 let _c = collection_opt.with_context(|| {
                     format!("missing collections row for collection entity {id}")
                 })?;
-                EntityDetails::Collection(CollectionDetails {})
+                CatalogItem::Collection(Collection { header })
             }
-            DbEntityKind::Series => {
-                EntityDetails::Series(oxarr_types::SeriesDetails::default())
-            }
+            DbEntityKind::Series => CatalogItem::Series(Series {
+                header,
+                original_title: base.original_title,
+                original_language: base.original_language,
+                year: None,
+                status: None,
+                network: None,
+            }),
         };
 
-        let external_ids: BTreeMap<String, String> = ext_rows
-            .into_iter()
-            .map(|row| (row.provider, row.external_id))
-            .collect();
-
-        out.push(Entity {
-            id,
-            kind: base.kind.into(),
-            library_id: base.library_id,
-            title: base.title,
-            original_title: base.original_title,
-            original_language: base.original_language,
-            monitored: base.monitored,
-            external_ids,
-            metadata: base.metadata_json.0,
-            details,
-            created_at: base.created_at,
-            updated_at: base.updated_at,
-        });
+        out.push(item);
     }
 
     Ok(out)
 }
 
-async fn insert_subtype_in_tx(
-    tx: &DatabaseTransaction,
-    entity_id: Uuid,
-    details: &EntityDetails,
-) -> Result<()> {
-    match details {
-        EntityDetails::Movie(m) => {
+async fn insert_subtype_in_tx(tx: &DatabaseTransaction, item: &CatalogItem) -> Result<()> {
+    let entity_id = item.id();
+    match item {
+        CatalogItem::Movie(m) => {
             let runtime_minutes = m
                 .runtime_minutes
                 .map(i32::try_from)
@@ -138,7 +141,7 @@ async fn insert_subtype_in_tx(
                 .await
                 .with_context(|| format!("failed to insert movie details for {entity_id}"))?;
         }
-        EntityDetails::Collection(_c) => {
+        CatalogItem::Collection(_) => {
             let active = collection::ActiveModel {
                 entity_id: Set(entity_id),
             };
@@ -147,7 +150,7 @@ async fn insert_subtype_in_tx(
                 .await
                 .with_context(|| format!("failed to insert collection details for {entity_id}"))?;
         }
-        EntityDetails::Series(_s) => {}
+        CatalogItem::Series(_) => {}
     }
     Ok(())
 }
@@ -178,70 +181,55 @@ async fn insert_external_ids_in_tx(
     Ok(())
 }
 
+async fn insert_item_in_tx(tx: &DatabaseTransaction, item: &CatalogItem) -> Result<()> {
+    let header = item.header();
+    let kind = item.kind();
+
+    let base = entity::ActiveModel {
+        id: Set(header.id),
+        library_id: Set(header.library_id),
+        kind: Set(kind.into()),
+        title: Set(header.title.clone()),
+        original_title: Set(item.original_title().map(str::to_owned)),
+        original_language: Set(item.original_language().map(str::to_owned)),
+        monitored: Set(header.monitored),
+        metadata_json: Set(DbEntityMetadata(header.metadata.clone())),
+        created_at: Set(header.created_at),
+        updated_at: Set(header.updated_at),
+    };
+
+    entity::Entity::insert(base)
+        .exec(tx)
+        .await
+        .with_context(|| format!("failed to insert entity base record for {}", header.id))?;
+
+    insert_subtype_in_tx(tx, item).await?;
+    insert_external_ids_in_tx(tx, header.id, kind, &header.external_ids).await?;
+    Ok(())
+}
+
 impl Database {
-    /// Inserts an entity, its subtype record (movies/collections), and its external IDs
+    /// Inserts a catalog item, its subtype record (movies/collections), and its external IDs
     /// atomically inside a transaction.
-    pub async fn insert_entity(&self, item: &Entity) -> Result<()> {
+    pub async fn insert_entity(&self, item: &CatalogItem) -> Result<()> {
         let tx = self.conn.begin().await?;
-
-        let base = entity::ActiveModel {
-            id: Set(item.id),
-            library_id: Set(item.library_id),
-            kind: Set(item.kind.into()),
-            title: Set(item.title.clone()),
-            original_title: Set(item.original_title.clone()),
-            original_language: Set(item.original_language.clone()),
-            monitored: Set(item.monitored),
-            metadata_json: Set(DbEntityMetadata(item.metadata.clone())),
-            created_at: Set(item.created_at),
-            updated_at: Set(item.updated_at),
-        };
-
-        entity::Entity::insert(base)
-            .exec(&tx)
-            .await
-            .with_context(|| format!("failed to insert entity base record for {}", item.id))?;
-
-        insert_subtype_in_tx(&tx, item.id, &item.details).await?;
-        insert_external_ids_in_tx(&tx, item.id, item.kind, &item.external_ids).await?;
-
+        insert_item_in_tx(&tx, item).await?;
         tx.commit().await?;
         Ok(())
     }
 
-    /// Inserts multiple entities in a single atomic database transaction.
-    pub async fn insert_entities_batch(&self, items: &[Entity]) -> Result<()> {
+    /// Inserts multiple catalog items in a single atomic database transaction.
+    pub async fn insert_entities_batch(&self, items: &[CatalogItem]) -> Result<()> {
         let tx = self.conn.begin().await?;
-
         for item in items {
-            let base = entity::ActiveModel {
-                id: Set(item.id),
-                library_id: Set(item.library_id),
-                kind: Set(item.kind.into()),
-                title: Set(item.title.clone()),
-                original_title: Set(item.original_title.clone()),
-                original_language: Set(item.original_language.clone()),
-                monitored: Set(item.monitored),
-                metadata_json: Set(DbEntityMetadata(item.metadata.clone())),
-                created_at: Set(item.created_at),
-                updated_at: Set(item.updated_at),
-            };
-
-            entity::Entity::insert(base)
-                .exec(&tx)
-                .await
-                .with_context(|| format!("failed to insert batch entity base record {}", item.id))?;
-
-            insert_subtype_in_tx(&tx, item.id, &item.details).await?;
-            insert_external_ids_in_tx(&tx, item.id, item.kind, &item.external_ids).await?;
+            insert_item_in_tx(&tx, item).await?;
         }
-
         tx.commit().await?;
         Ok(())
     }
 
-    /// Fetches an entity by ID, including its subtype row and external IDs.
-    pub async fn get_entity(&self, id: Uuid) -> Result<Option<Entity>> {
+    /// Fetches a catalog item by ID, including its subtype row and external IDs.
+    pub async fn get_entity(&self, id: Uuid) -> Result<Option<CatalogItem>> {
         let Some(base) = entity::Entity::find_by_id(id)
             .one(&self.conn)
             .await
@@ -254,13 +242,13 @@ impl Database {
         Ok(hydrated.into_iter().next())
     }
 
-    /// Resolves an entity given a provider identifier scoped to its kind.
+    /// Resolves a catalog item given a provider identifier scoped to its kind.
     pub async fn get_entity_by_external_id(
         &self,
         kind: EntityKind,
         provider: &str,
         external_id: &str,
-    ) -> Result<Option<Entity>> {
+    ) -> Result<Option<CatalogItem>> {
         let db_kind = DbEntityKind::from(kind);
         let row = entity_external_id::Entity::find()
             .filter(entity_external_id::Column::Provider.eq(provider))
@@ -279,12 +267,12 @@ impl Database {
         self.get_entity(row.entity_id).await
     }
 
-    /// Finds all entities associated with a provider identifier regardless of `EntityKind`.
+    /// Finds all catalog items associated with a provider identifier regardless of `EntityKind`.
     pub async fn find_entities_by_external_id(
         &self,
         provider: &str,
         external_id: &str,
-    ) -> Result<Vec<Entity>> {
+    ) -> Result<Vec<CatalogItem>> {
         let ext_rows = entity_external_id::Entity::find()
             .filter(entity_external_id::Column::Provider.eq(provider))
             .filter(entity_external_id::Column::ExternalId.eq(external_id))
@@ -307,8 +295,8 @@ impl Database {
         hydrate_entities(&self.conn, base_models).await
     }
 
-    /// Lists entities in a library, ordered by title and id.
-    pub async fn list_entities_in_library(&self, library_id: Uuid) -> Result<Vec<Entity>> {
+    /// Lists catalog items in a library, ordered by title and id.
+    pub async fn list_entities_in_library(&self, library_id: Uuid) -> Result<Vec<CatalogItem>> {
         let models = entity::Entity::find()
             .filter(entity::Column::LibraryId.eq(library_id))
             .order_by_asc(entity::Column::Title)
@@ -320,13 +308,14 @@ impl Database {
         hydrate_entities(&self.conn, models).await
     }
 
-    /// Updates an existing entity of the same `EntityKind`. Returns `Ok(false)` if no row
+    /// Updates an existing catalog item of the same `EntityKind`. Returns `Ok(false)` if no row
     /// with `(id, kind)` exists.
-    pub async fn update_entity(&self, item: &Entity) -> Result<bool> {
+    pub async fn update_entity(&self, item: &CatalogItem) -> Result<bool> {
         let tx = self.conn.begin().await?;
-        let kind = item.kind;
+        let header = item.header();
+        let kind = item.kind();
 
-        let Some(existing) = entity::Entity::find_by_id(item.id)
+        let Some(existing) = entity::Entity::find_by_id(header.id)
             .filter(entity::Column::Kind.eq(DbEntityKind::from(kind)))
             .one(&tx)
             .await?
@@ -335,24 +324,24 @@ impl Database {
         };
 
         let mut active: entity::ActiveModel = existing.into();
-        active.library_id = Set(item.library_id);
-        active.title = Set(item.title.clone());
-        active.original_title = Set(item.original_title.clone());
-        active.original_language = Set(item.original_language.clone());
-        active.monitored = Set(item.monitored);
-        active.metadata_json = Set(DbEntityMetadata(item.metadata.clone()));
-        active.updated_at = Set(item.updated_at);
+        active.library_id = Set(header.library_id);
+        active.title = Set(header.title.clone());
+        active.original_title = Set(item.original_title().map(str::to_owned));
+        active.original_language = Set(item.original_language().map(str::to_owned));
+        active.monitored = Set(header.monitored);
+        active.metadata_json = Set(DbEntityMetadata(header.metadata.clone()));
+        active.updated_at = Set(header.updated_at);
         active.update(&tx).await?;
 
-        match &item.details {
-            EntityDetails::Movie(m) => {
+        match item {
+            CatalogItem::Movie(m) => {
                 let runtime_minutes = m
                     .runtime_minutes
                     .map(i32::try_from)
                     .transpose()
                     .context("movie runtime_minutes exceeds i32::MAX")?;
                 let active_movie = movie::ActiveModel {
-                    entity_id: Set(item.id),
+                    entity_id: Set(header.id),
                     year: Set(m.year.map(i32::from)),
                     in_cinemas_date: Set(m.in_cinemas_date),
                     digital_release_date: Set(m.digital_release_date),
@@ -363,20 +352,20 @@ impl Database {
                 };
                 active_movie.update(&tx).await?;
             }
-            EntityDetails::Collection(_c) => {
+            CatalogItem::Collection(_) => {
                 let active_col = collection::ActiveModel {
-                    entity_id: Set(item.id),
+                    entity_id: Set(header.id),
                 };
                 active_col.update(&tx).await?;
             }
-            EntityDetails::Series(_s) => {}
+            CatalogItem::Series(_) => {}
         }
 
         entity_external_id::Entity::delete_many()
-            .filter(entity_external_id::Column::EntityId.eq(item.id))
+            .filter(entity_external_id::Column::EntityId.eq(header.id))
             .exec(&tx)
             .await?;
-        insert_external_ids_in_tx(&tx, item.id, kind, &item.external_ids).await?;
+        insert_external_ids_in_tx(&tx, header.id, kind, &header.external_ids).await?;
 
         tx.commit().await?;
         Ok(true)

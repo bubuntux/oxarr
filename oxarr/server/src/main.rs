@@ -17,7 +17,7 @@ use oxarr_core::{
     new_id, Database, LibraryScanner, MetadataAggregator, TmdbProvider, TvMazeProvider,
 };
 use oxarr_types::{
-    Entity, EntityDetails, EntityKind, Library, MediaAsset, MovieDetails, SeriesDetails, User,
+    CatalogItem, ItemHeader, Library, LibraryKind, MediaAsset, MediaInfo, Movie, Series, User,
 };
 use serde::Deserialize;
 use tower_http::trace::TraceLayer;
@@ -403,7 +403,7 @@ async fn list_libraries(
     .await
 }
 
-fn validate_library_form(form: &CreateLibraryForm) -> Result<(String, String, EntityKind), &'static str> {
+fn validate_library_form(form: &CreateLibraryForm) -> Result<(String, String, LibraryKind), &'static str> {
     let name = form.name.trim();
     if name.is_empty() {
         return Err("Library name cannot be empty");
@@ -412,9 +412,10 @@ fn validate_library_form(form: &CreateLibraryForm) -> Result<(String, String, En
     if root_path.is_empty() {
         return Err("Root folder path cannot be empty");
     }
-    let kind = EntityKind::from_value(&form.kind)
-        .filter(|k| EntityKind::LIBRARY_KINDS.contains(k))
-        .ok_or("Invalid library media type")?;
+    let kind = form
+        .kind
+        .parse::<LibraryKind>()
+        .map_err(|_| "Invalid library media type")?;
     Ok((name.to_owned(), root_path.to_owned(), kind))
 }
 
@@ -569,12 +570,12 @@ async fn search_library_media(
         .unwrap_or_default();
 
     let query = params.q.trim().to_lowercase();
-    let filtered: Vec<Entity> = if query.is_empty() {
+    let filtered: Vec<CatalogItem> = if query.is_empty() {
         entities
     } else {
         entities
             .into_iter()
-            .filter(|e| e.title.to_lowercase().contains(&query))
+            .filter(|e| e.title().to_lowercase().contains(&query))
             .collect()
     };
 
@@ -590,7 +591,7 @@ async fn media_detail_page(
         return (StatusCode::NOT_FOUND, "Media title not found").into_response();
     };
 
-    let allowed = match entity.library_id {
+    let allowed = match entity.library_id() {
         Some(lib_id) => state
             .db
             .user_can_access_library(user.id, lib_id)
@@ -630,10 +631,11 @@ async fn scan_library(
         while let Some(scanned) = stream.recv().await {
             let entity_id = new_id();
 
+            let entity_kind = lib_kind.primary_entity_kind();
             let mut metadata = oxarr_types::EntityMetadata::default();
             let mut external_ids = std::collections::BTreeMap::new();
             if let Ok(Some(agg)) = aggregator
-                .resolve_and_aggregate(&scanned.parsed.title, scanned.parsed.year, lib_kind)
+                .resolve_and_aggregate(&scanned.parsed.title, scanned.parsed.year, entity_kind)
                 .await
             {
                 metadata.overview = agg.overview().map(str::to_owned);
@@ -643,36 +645,42 @@ async fn scan_library(
                 external_ids = agg.external_ids().clone();
             }
 
-            let details = match lib_kind {
-                EntityKind::Movie => EntityDetails::Movie(MovieDetails {
-                    year: scanned.parsed.year,
-                    ..Default::default()
-                }),
-                EntityKind::Series => EntityDetails::Series(SeriesDetails {
-                    year: scanned.parsed.year,
-                    ..Default::default()
-                }),
-                EntityKind::Collection => {
-                    EntityDetails::Collection(oxarr_types::CollectionDetails::default())
-                }
-            };
-
-            let entity = Entity {
+            let now = Utc::now();
+            let header = ItemHeader {
                 id: entity_id,
-                kind: lib_kind,
                 library_id: Some(id),
                 title: scanned.parsed.title,
-                original_title: None,
-                original_language: None,
                 monitored: true,
                 external_ids,
                 metadata,
-                details,
-                created_at: Utc::now(),
-                updated_at: Utc::now(),
+                created_at: now,
+                updated_at: now,
             };
 
-            if db.insert_entity(&entity).await.is_ok() {
+            let item = match lib_kind {
+                LibraryKind::Movie => CatalogItem::Movie(Movie {
+                    header,
+                    original_title: None,
+                    original_language: None,
+                    year: scanned.parsed.year,
+                    in_cinemas_date: None,
+                    digital_release_date: None,
+                    physical_release_date: None,
+                    runtime_minutes: None,
+                    certification: None,
+                    studio: None,
+                }),
+                LibraryKind::Series => CatalogItem::Series(Series {
+                    header,
+                    original_title: None,
+                    original_language: None,
+                    year: scanned.parsed.year,
+                    status: None,
+                    network: None,
+                }),
+            };
+
+            if db.insert_entity(&item).await.is_ok() {
                 let asset = MediaAsset {
                     id: new_id(),
                     entity_ids: vec![entity_id],
@@ -681,7 +689,7 @@ async fn scan_library(
                     hash_blake3: scanned.hash_blake3,
                     matched_classifier_ids: Vec::new(),
                     quality_score: None,
-                    media_info: serde_json::to_value(&scanned.probe).unwrap_or_default(),
+                    media_info: scanned.probe.map(MediaInfo::from),
                     imported_at: Utc::now(),
                 };
                 let _ = db.insert_media_asset(&asset).await;
@@ -1632,34 +1640,39 @@ mod tests {
 
         // Populate library with a catalog entity and media asset, then delete library
         let now = Utc::now();
-        let entity = Entity {
-            id: new_id(),
-            kind: EntityKind::Movie,
-            library_id: Some(lib.id),
-            title: "Arrival".to_owned(),
+        let entity_id = new_id();
+        let entity = CatalogItem::Movie(Movie {
+            header: ItemHeader {
+                id: entity_id,
+                library_id: Some(lib.id),
+                title: "Arrival".to_owned(),
+                monitored: true,
+                external_ids: std::collections::BTreeMap::new(),
+                metadata: oxarr_types::EntityMetadata::default(),
+                created_at: now,
+                updated_at: now,
+            },
             original_title: None,
             original_language: None,
-            monitored: true,
-            external_ids: std::collections::BTreeMap::new(),
-            metadata: oxarr_types::EntityMetadata::default(),
-            details: EntityDetails::Movie(MovieDetails {
-                year: Some(2016),
-                ..Default::default()
-            }),
-            created_at: now,
-            updated_at: now,
-        };
+            year: Some(2016),
+            in_cinemas_date: None,
+            digital_release_date: None,
+            physical_release_date: None,
+            runtime_minutes: None,
+            certification: None,
+            studio: None,
+        });
         db.insert_entity(&entity).await.unwrap();
 
         let asset = MediaAsset {
             id: new_id(),
-            entity_ids: vec![entity.id],
+            entity_ids: vec![entity_id],
             path: "/media/4k/Arrival.2016.mkv".to_owned(),
             size_bytes: 5_000_000,
             hash_blake3: None,
             matched_classifier_ids: Vec::new(),
             quality_score: None,
-            media_info: serde_json::json!({}),
+            media_info: None,
             imported_at: now,
         };
         db.insert_media_asset(&asset).await.unwrap();
@@ -1675,7 +1688,7 @@ mod tests {
         .await;
         assert_eq!(delete_resp.status(), StatusCode::SEE_OTHER);
         assert!(db.get_library(lib.id).await.unwrap().is_none());
-        assert!(db.get_entity(entity.id).await.unwrap().is_none());
+        assert!(db.get_entity(entity.id()).await.unwrap().is_none());
         assert!(db.get_media_asset(asset.id).await.unwrap().is_none());
     }
 }

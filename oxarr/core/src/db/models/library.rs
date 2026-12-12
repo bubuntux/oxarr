@@ -1,6 +1,6 @@
 use sea_orm::entity::prelude::*;
 
-use super::enums::DbEntityKind;
+use super::enums::DbLibraryKind;
 
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
@@ -10,7 +10,7 @@ pub struct Model {
     pub id: Uuid,
     #[sea_orm(unique)]
     pub name: String,
-    pub kind: DbEntityKind,
+    pub kind: DbLibraryKind,
     #[sea_orm(unique)]
     pub root_path: String,
     pub created_at: DateTimeUtc,

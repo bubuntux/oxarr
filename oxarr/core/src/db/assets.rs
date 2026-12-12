@@ -8,7 +8,7 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use super::models::json_types::UuidList;
+use super::models::json_types::{DbMediaInfo, UuidList};
 use super::models::{entity_asset, media_asset};
 use super::Database;
 
@@ -49,7 +49,7 @@ async fn hydrate_assets<C: ConnectionTrait>(
             hash_blake3: model.hash_blake3,
             matched_classifier_ids: model.matched_classifier_ids_json.0,
             quality_score: model.quality_score,
-            media_info: model.media_info_json,
+            media_info: model.media_info_json.map(|m| m.0),
             imported_at: model.imported_at,
         });
     }
@@ -78,7 +78,7 @@ impl Database {
             hash_blake3: Set(asset.hash_blake3.clone()),
             quality_score: Set(asset.quality_score),
             matched_classifier_ids_json: Set(UuidList(asset.matched_classifier_ids.clone())),
-            media_info_json: Set(asset.media_info.clone()),
+            media_info_json: Set(asset.media_info.clone().map(DbMediaInfo)),
             imported_at: Set(asset.imported_at),
         };
         media_asset::Entity::insert(active)

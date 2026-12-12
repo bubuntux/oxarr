@@ -1,7 +1,8 @@
 use maud::{html, Markup};
-use oxarr_types::{EntityKind, Library, User};
+use oxarr_types::{Library, LibraryKind, User, VariantArray};
 
 use super::layout::base_layout;
+use super::UiLabel;
 
 pub fn libraries_page(
     libraries: &[Library],
@@ -82,8 +83,8 @@ pub fn libraries_page(
                                                 "Media Type"
                                             }
                                             select name="kind" style="width: 100%; padding: 0.45rem; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary); font-size: 0.85rem;" {
-                                                @for kind in EntityKind::LIBRARY_KINDS {
-                                                    option value=(kind.value()) selected[*kind == lib.kind] { (kind.label()) }
+                                                @for kind in LibraryKind::VARIANTS {
+                                                    option value=(kind.as_ref()) selected[*kind == lib.kind] { (kind.label()) }
                                                 }
                                             }
                                         }
@@ -148,8 +149,8 @@ pub fn libraries_page(
                                 "Media Type"
                             }
                             select name="kind" style="width: 100%; padding: 0.6rem; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-primary); color: var(--text-primary);" {
-                                @for kind in EntityKind::LIBRARY_KINDS {
-                                    option value=(kind.value()) { (kind.label()) }
+                                @for kind in LibraryKind::VARIANTS {
+                                    option value=(kind.as_ref()) { (kind.label()) }
                                 }
                             }
                         }

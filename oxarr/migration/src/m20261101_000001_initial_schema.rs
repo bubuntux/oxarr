@@ -355,12 +355,7 @@ impl MigrationTrait for Migration {
                             .not_null()
                             .default("[]"),
                     )
-                    .col(
-                        ColumnDef::new(MediaAssets::MediaInfoJson)
-                            .json()
-                            .not_null()
-                            .default("{}"),
-                    )
+                    .col(ColumnDef::new(MediaAssets::MediaInfoJson).json())
                     .col(
                         ColumnDef::new(MediaAssets::ImportedAt)
                             .timestamp_with_time_zone()

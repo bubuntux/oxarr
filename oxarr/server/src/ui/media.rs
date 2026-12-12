@@ -1,7 +1,10 @@
 use maud::{html, Markup};
-use oxarr_types::{Entity, EntityDetails, Library, MediaAsset, User};
+use oxarr_types::{
+    CatalogItem, Library, MediaAsset, MediaInfo, MediaStream, MediaStreamKind, User,
+};
 
 use super::layout::base_layout;
+use super::UiLabel;
 
 fn format_size(bytes: u64) -> String {
     const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
@@ -13,38 +16,38 @@ fn format_size(bytes: u64) -> String {
     }
 }
 
-pub fn media_cards(entities: &[Entity]) -> Markup {
+pub fn media_cards(entities: &[CatalogItem]) -> Markup {
     html! {
         @for item in entities {
-            a href=(format!("/media/{}", item.id)) style="text-decoration: none; color: inherit; display: block;" {
+            a href=(format!("/media/{}", item.id())) style="text-decoration: none; color: inherit; display: block;" {
                 div class="card" style="display: flex; flex-direction: column; overflow: hidden; padding: 0; height: 100%; cursor: pointer;" {
                     div style="height: 220px; background: var(--bg-card); display: flex; align-items: center; justify-content: center; position: relative;" {
-                        @if let Some(poster) = &item.metadata.poster_url {
-                            img src=(poster) alt=(item.title) style="width: 100%; height: 100%; object-fit: cover;";
+                        @if let Some(poster) = &item.metadata().poster_url {
+                            img src=(poster) alt=(item.title()) style="width: 100%; height: 100%; object-fit: cover;";
                         } @else {
                             span style="font-size: 3rem; color: var(--text-secondary);" { "🎬" }
                         }
                         span class="badge" style="position: absolute; top: 0.75rem; right: 0.75rem; background: rgba(0,0,0,0.7);" {
-                            (item.kind.label())
+                            (item.kind().label())
                         }
                     }
                     div style="padding: 1rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;" {
                         div {
-                            h3 style="font-size: 1.1rem; margin-bottom: 0.25rem;" { (item.title) }
+                            h3 style="font-size: 1.1rem; margin-bottom: 0.25rem;" { (item.title()) }
                             p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 0.75rem;" {
-                                @match &item.details {
-                                    EntityDetails::Movie(m) => {
+                                @match item {
+                                    CatalogItem::Movie(m) => {
                                         (m.year.map(|y| y.to_string()).unwrap_or_default())
                                     }
-                                    EntityDetails::Series(s) => {
+                                    CatalogItem::Series(s) => {
                                         (s.year.map(|y| y.to_string()).unwrap_or_default())
                                     }
-                                    _ => ""
+                                    CatalogItem::Collection(_) => ""
                                 }
                             }
                         }
                         div style="display: flex; gap: 0.35rem; flex-wrap: wrap;" {
-                            @if item.monitored {
+                            @if item.monitored() {
                                 span class="badge" style="color: var(--success); border-color: var(--success);" {
                                     "Monitored"
                                 }
@@ -57,7 +60,7 @@ pub fn media_cards(entities: &[Entity]) -> Markup {
     }
 }
 
-pub fn library_media_page(library: &Library, entities: &[Entity], current_user: &User) -> Markup {
+pub fn library_media_page(library: &Library, entities: &[CatalogItem], current_user: &User) -> Markup {
     let content = html! {
         div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;" {
             div {
@@ -104,22 +107,22 @@ pub fn library_media_page(library: &Library, entities: &[Entity], current_user: 
     base_layout(&library.name, "libraries", current_user, content)
 }
 
-pub fn media_detail_page(entity: &Entity, assets: &[MediaAsset], current_user: &User) -> Markup {
-    let (year_display, runtime_display) = match &entity.details {
-        EntityDetails::Movie(m) => (
+pub fn media_detail_page(entity: &CatalogItem, assets: &[MediaAsset], current_user: &User) -> Markup {
+    let (year_display, runtime_display) = match entity {
+        CatalogItem::Movie(m) => (
             m.year.map(|y| y.to_string()).unwrap_or_default(),
             m.runtime_minutes.map(|r| format!("{r}m")).unwrap_or_default(),
         ),
-        EntityDetails::Series(s) => (
+        CatalogItem::Series(s) => (
             s.year.map(|y| y.to_string()).unwrap_or_default(),
             s.status.clone().unwrap_or_default(),
         ),
-        EntityDetails::Collection(_) => ("".to_owned(), "".to_owned()),
+        CatalogItem::Collection(_) => ("".to_owned(), "".to_owned()),
     };
 
     let content = html! {
         div style="margin-bottom: 1.5rem;" {
-            @if let Some(lib_id) = entity.library_id {
+            @if let Some(lib_id) = entity.library_id() {
                 a href=(format!("/libraries/{}", lib_id)) style="color: var(--text-secondary); text-decoration: none; font-size: 0.875rem;" {
                     "← Back to Library"
                 }
@@ -132,15 +135,15 @@ pub fn media_detail_page(entity: &Entity, assets: &[MediaAsset], current_user: &
 
         // Media Hero Header
         div class="card" style="position: relative; overflow: hidden; padding: 0; margin-bottom: 2rem;" {
-            @if let Some(backdrop) = &entity.metadata.backdrop_url {
+            @if let Some(backdrop) = &entity.metadata().backdrop_url {
                 div style=(format!("position: absolute; inset: 0; background-image: url('{}'); background-size: cover; background-position: center; opacity: 0.15; filter: blur(2px);", backdrop)) {}
             }
 
             div style="position: relative; z-index: 10; display: flex; flex-direction: row; gap: 2rem; padding: 2rem; flex-wrap: wrap;" {
                 // Poster
                 div style="width: 220px; flex-shrink: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.5); background: var(--bg-card); display: flex; align-items: center; justify-content: center;" {
-                    @if let Some(poster) = &entity.metadata.poster_url {
-                        img src=(poster) alt=(entity.title) style="width: 100%; height: auto; display: block; object-fit: cover;";
+                    @if let Some(poster) = &entity.metadata().poster_url {
+                        img src=(poster) alt=(entity.title()) style="width: 100%; height: auto; display: block; object-fit: cover;";
                     } @else {
                         span style="font-size: 4rem; color: var(--text-secondary); padding: 4rem 0;" { "🎬" }
                     }
@@ -151,7 +154,7 @@ pub fn media_detail_page(entity: &Entity, assets: &[MediaAsset], current_user: &
                     div {
                         div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap;" {
                             span class="badge" style="background: var(--accent); color: white; border: none;" {
-                                (entity.kind.label())
+                                (entity.kind().label())
                             }
                             @if !year_display.is_empty() {
                                 span style="color: var(--text-secondary); font-size: 1.1rem; font-weight: 500;" { (year_display) }
@@ -161,17 +164,17 @@ pub fn media_detail_page(entity: &Entity, assets: &[MediaAsset], current_user: &
                             }
                         }
 
-                        h1 style="font-size: 2.5rem; margin-bottom: 0.25rem; line-height: 1.2;" { (entity.title) }
-                        @if let Some(orig) = &entity.original_title {
+                        h1 style="font-size: 2.5rem; margin-bottom: 0.25rem; line-height: 1.2;" { (entity.title()) }
+                        @if let Some(orig) = entity.original_title() {
                             p style="color: var(--text-secondary); font-style: italic; margin-bottom: 1rem;" {
                                 "Original: " (orig)
                             }
                         }
 
                         // Genres
-                        @if !entity.metadata.genres.is_empty() {
+                        @if !entity.metadata().genres.is_empty() {
                             div style="display: flex; gap: 0.4rem; margin-bottom: 1.25rem; flex-wrap: wrap;" {
-                                @for genre in &entity.metadata.genres {
+                                @for genre in &entity.metadata().genres {
                                     span class="badge" style="background: var(--bg-secondary); border-color: var(--border-color);" {
                                         (genre)
                                     }
@@ -181,7 +184,7 @@ pub fn media_detail_page(entity: &Entity, assets: &[MediaAsset], current_user: &
 
                         // External IDs
                         div style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem; flex-wrap: wrap;" {
-                            @for (provider, ext_id) in &entity.external_ids {
+                            @for (provider, ext_id) in entity.external_ids() {
                                 @if provider == "imdb" {
                                     a href=(format!("https://www.imdb.com/title/{}", ext_id)) target="_blank" class="badge" style="text-decoration: none; background: #f5c518; color: #000; font-weight: bold; border: none;" {
                                         "IMDb: " (ext_id) " ↗"
@@ -201,7 +204,7 @@ pub fn media_detail_page(entity: &Entity, assets: &[MediaAsset], current_user: &
                         }
 
                         // Overview / Synopsis
-                        @if let Some(overview) = &entity.metadata.overview {
+                        @if let Some(overview) = &entity.metadata().overview {
                             p style="color: var(--text-primary); font-size: 1rem; line-height: 1.6; max-width: 800px;" {
                                 (overview)
                             }
@@ -214,7 +217,7 @@ pub fn media_detail_page(entity: &Entity, assets: &[MediaAsset], current_user: &
 
                     div style="margin-top: 1.5rem; display: flex; gap: 0.5rem;" {
                         span class="badge" style="color: var(--success); border-color: var(--success);" {
-                            @if entity.monitored { "● Monitored" } @else { "○ Unmonitored" }
+                            @if entity.monitored() { "● Monitored" } @else { "○ Unmonitored" }
                         }
                     }
                 }
@@ -253,33 +256,37 @@ pub fn media_detail_page(entity: &Entity, assets: &[MediaAsset], current_user: &
                     }
                 }
 
-                (render_streams_table(&asset.media_info))
+                (render_streams_table(asset.media_info.as_ref()))
             }
         }
     };
 
-    base_layout(&entity.title, "libraries", current_user, content)
+    base_layout(entity.title(), "libraries", current_user, content)
 }
 
-fn render_streams_table(media_info: &serde_json::Value) -> Markup {
-    let streams = media_info.get("streams").and_then(|v| v.as_array());
-
+fn render_streams_table(media_info: Option<&MediaInfo>) -> Markup {
     html! {
-        @if let Some(streams) = streams {
-            div style="overflow-x: auto;" {
-                table style="width: 100%; border-collapse: collapse; font-size: 0.875rem; text-align: left;" {
-                    thead {
-                        tr style="border-bottom: 1px solid var(--border-color); color: var(--text-secondary);" {
-                            th style="padding: 0.5rem 0.75rem;" { "Type" }
-                            th style="padding: 0.5rem 0.75rem;" { "Codec" }
-                            th style="padding: 0.5rem 0.75rem;" { "Stream Details & Specifications" }
+        @if let Some(info) = media_info {
+            @if !info.streams.is_empty() {
+                div style="overflow-x: auto;" {
+                    table style="width: 100%; border-collapse: collapse; font-size: 0.875rem; text-align: left;" {
+                        thead {
+                            tr style="border-bottom: 1px solid var(--border-color); color: var(--text-secondary);" {
+                                th style="padding: 0.5rem 0.75rem;" { "Type" }
+                                th style="padding: 0.5rem 0.75rem;" { "Codec" }
+                                th style="padding: 0.5rem 0.75rem;" { "Stream Details & Specifications" }
+                            }
+                        }
+                        tbody {
+                            @for stream in &info.streams {
+                                (render_stream_row(stream))
+                            }
                         }
                     }
-                    tbody {
-                        @for (idx, stream) in streams.iter().enumerate() {
-                            (render_stream_row(idx, stream))
-                        }
-                    }
+                }
+            } @else {
+                p style="color: var(--text-secondary); font-size: 0.875rem; margin-top: 0.5rem;" {
+                    "No streams detected in probed file."
                 }
             }
         } @else {
@@ -290,68 +297,87 @@ fn render_streams_table(media_info: &serde_json::Value) -> Markup {
     }
 }
 
-fn render_stream_row(idx: usize, stream: &serde_json::Value) -> Markup {
-    let stream_type = stream.get("codec_type").and_then(|v| v.as_str()).unwrap_or("unknown");
-    let codec = stream.get("codec_name").and_then(|v| v.as_str()).unwrap_or("unknown");
-    let stream_index = stream.get("index").and_then(|v| v.as_u64()).map(|i| i as usize).unwrap_or(idx);
+fn render_stream_row(stream: &MediaStream) -> Markup {
+    let codec = stream.codec.as_deref().unwrap_or("unknown");
 
     let mut details = Vec::new();
-    if stream_type == "video" {
-        if let (Some(w), Some(h)) = (stream.get("width").and_then(|v| v.as_u64()), stream.get("height").and_then(|v| v.as_u64())) {
-            details.push(format!("{w}x{h}"));
+    match &stream.kind {
+        MediaStreamKind::Video {
+            width,
+            height,
+            frame_rate,
+            pix_fmt,
+            ..
+        } => {
+            if let (Some(w), Some(h)) = (width, height) {
+                details.push(format!("{w}x{h}"));
+            }
+            if let Some(fps) = frame_rate {
+                details.push(format!("{fps} fps"));
+            }
+            if let Some(pix) = pix_fmt {
+                details.push(pix.clone());
+            }
         }
-        if let Some(r_fps) = stream.get("r_frame_rate").and_then(|v| v.as_str()) {
-            details.push(format!("{r_fps} fps"));
+        MediaStreamKind::Audio {
+            channels,
+            sample_rate_hz,
+            ..
+        } => {
+            if let Some(ch) = channels {
+                let layout = match ch {
+                    8 => "7.1 surround".to_owned(),
+                    6 => "5.1 surround".to_owned(),
+                    2 => "Stereo".to_owned(),
+                    1 => "Mono".to_owned(),
+                    n => format!("{n} channels"),
+                };
+                details.push(layout);
+            }
+            if let Some(hz) = sample_rate_hz {
+                details.push(format!("{hz} Hz"));
+            }
         }
-        if let Some(pix) = stream.get("pix_fmt").and_then(|v| v.as_str()) {
-            details.push(pix.to_string());
-        }
-    } else if stream_type == "audio" {
-        if let Some(channels) = stream.get("channels").and_then(|v| v.as_u64()) {
-            let layout = match channels {
-                8 => "7.1 surround".to_owned(),
-                6 => "5.1 surround".to_owned(),
-                2 => "Stereo".to_owned(),
-                1 => "Mono".to_owned(),
-                n => format!("{n} channels"),
-            };
-            details.push(layout);
-        }
-        if let Some(hz) = stream.get("sample_rate").and_then(|v| v.as_str()) {
-            details.push(format!("{hz} Hz"));
-        }
+        MediaStreamKind::Subtitle
+        | MediaStreamKind::Data
+        | MediaStreamKind::Attachment
+        | MediaStreamKind::Unknown => {}
     }
 
-    if let Some(lang) = stream.get("tags").and_then(|t| t.get("language")).and_then(|l| l.as_str()) {
+    if let Some(lang) = &stream.language {
         details.push(format!("[{lang}]"));
     }
-
-    if let Some(disp) = stream.get("disposition") {
-        if disp.get("forced").and_then(|v| v.as_i64()) == Some(1) {
-            details.push("Forced".to_owned());
-        }
-        if disp.get("default").and_then(|v| v.as_i64()) == Some(1) {
-            details.push("Default".to_owned());
-        }
+    if stream.is_forced {
+        details.push("Forced".to_owned());
+    }
+    if stream.is_default {
+        details.push("Default".to_owned());
     }
 
     html! {
         tr style="border-bottom: 1px solid rgba(255,255,255,0.05);" {
             td style="padding: 0.6rem 0.75rem; white-space: nowrap;" {
-                @if stream_type == "video" {
-                    span class="badge" style="background: rgba(37, 99, 235, 0.2); color: #60a5fa; border: none;" {
-                        "🎥 Video #" (stream_index)
+                @match stream.kind {
+                    MediaStreamKind::Video { .. } => {
+                        span class="badge" style="background: rgba(37, 99, 235, 0.2); color: #60a5fa; border: none;" {
+                            "🎥 Video #" (stream.index)
+                        }
                     }
-                } @else if stream_type == "audio" {
-                    span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: none;" {
-                        "🔊 Audio #" (stream_index)
+                    MediaStreamKind::Audio { .. } => {
+                        span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: none;" {
+                            "🔊 Audio #" (stream.index)
+                        }
                     }
-                } @else if stream_type == "subtitle" {
-                    span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: none;" {
-                        "💬 Subtitle #" (stream_index)
+                    MediaStreamKind::Subtitle => {
+                        span class="badge" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: none;" {
+                            "💬 Subtitle #" (stream.index)
+                        }
                     }
-                } @else {
-                    span class="badge" { "Stream #" (stream_index) }
+                    MediaStreamKind::Data
+                    | MediaStreamKind::Attachment
+                    | MediaStreamKind::Unknown => {
+                        span class="badge" { "Stream #" (stream.index) }
+                    }
                 }
             }
             td style="padding: 0.6rem 0.75rem; font-weight: 600; text-transform: uppercase;" {

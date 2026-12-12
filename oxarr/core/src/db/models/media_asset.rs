@@ -1,6 +1,6 @@
 use sea_orm::entity::prelude::*;
 
-use super::json_types::UuidList;
+use super::json_types::{DbMediaInfo, UuidList};
 
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
@@ -14,7 +14,7 @@ pub struct Model {
     pub hash_blake3: Option<String>,
     pub quality_score: Option<i32>,
     pub matched_classifier_ids_json: UuidList,
-    pub media_info_json: Json,
+    pub media_info_json: Option<DbMediaInfo>,
     pub imported_at: DateTimeUtc,
     #[sea_orm(has_many, via = "entity_asset")]
     pub entities: HasMany<super::entity::Entity>,

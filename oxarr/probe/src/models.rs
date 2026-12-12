@@ -242,3 +242,104 @@ fn parse_ratio_or_float(val: &str) -> Option<f64> {
         val.trim().parse::<f64>().ok()
     }
 }
+
+fn seconds_to_ms(secs: f64) -> Option<u64> {
+    if secs.is_finite() && secs >= 0.0 {
+        Some((secs * 1000.0).round() as u64)
+    } else {
+        None
+    }
+}
+
+impl From<&FfprobeOutput> for oxarr_types::MediaInfo {
+    fn from(probe: &FfprobeOutput) -> Self {
+        let container = probe.format.as_ref().and_then(|f| f.format_name.clone());
+        let duration_ms = probe.duration_seconds().and_then(seconds_to_ms);
+        let bit_rate = probe.format.as_ref().and_then(Format::bit_rate_bps);
+
+        let streams = probe
+            .streams
+            .iter()
+            .map(|s| {
+                let kind = match s.codec_type {
+                    Some(StreamType::Video) => oxarr_types::MediaStreamKind::Video {
+                        width: s.width,
+                        height: s.height,
+                        frame_rate: s.r_frame_rate.clone().or_else(|| s.avg_frame_rate.clone()),
+                        pix_fmt: s.pix_fmt.clone(),
+                        color_transfer: s.color_transfer.clone(),
+                        color_primaries: s.color_primaries.clone(),
+                        bit_rate: s.bit_rate_bps(),
+                    },
+                    Some(StreamType::Audio) => oxarr_types::MediaStreamKind::Audio {
+                        channels: s.channels,
+                        channel_layout: s.channel_layout.clone(),
+                        sample_rate_hz: s.sample_rate_hz(),
+                        bit_rate: s.bit_rate_bps(),
+                    },
+                    Some(StreamType::Subtitle) => oxarr_types::MediaStreamKind::Subtitle,
+                    Some(StreamType::Data) => oxarr_types::MediaStreamKind::Data,
+                    Some(StreamType::Attachment) => oxarr_types::MediaStreamKind::Attachment,
+                    Some(StreamType::Unknown) | None => oxarr_types::MediaStreamKind::Unknown,
+                };
+
+                let (is_default, is_forced) = s
+                    .disposition
+                    .as_ref()
+                    .map(|d| (d.default == 1, d.forced == 1))
+                    .unwrap_or((false, false));
+
+                oxarr_types::MediaStream {
+                    index: s.index,
+                    codec: s.codec_name.clone(),
+                    language: s.language().map(str::to_owned),
+                    title: s.title().map(str::to_owned),
+                    is_default,
+                    is_forced,
+                    kind,
+                }
+            })
+            .collect();
+
+        let chapters = probe
+            .chapters
+            .iter()
+            .filter_map(|c| {
+                let start_ms = c
+                    .start_time
+                    .as_deref()
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .and_then(seconds_to_ms)?;
+                let end_ms = c
+                    .end_time
+                    .as_deref()
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .and_then(seconds_to_ms)?;
+                let title = c
+                    .tags
+                    .get("title")
+                    .or_else(|| c.tags.get("TITLE"))
+                    .cloned();
+                Some(oxarr_types::MediaChapter {
+                    start_ms,
+                    end_ms,
+                    title,
+                })
+            })
+            .collect();
+
+        oxarr_types::MediaInfo {
+            container,
+            duration_ms,
+            bit_rate,
+            streams,
+            chapters,
+        }
+    }
+}
+
+impl From<FfprobeOutput> for oxarr_types::MediaInfo {
+    fn from(probe: FfprobeOutput) -> Self {
+        Self::from(&probe)
+    }
+}

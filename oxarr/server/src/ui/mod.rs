@@ -4,8 +4,36 @@ pub mod libraries;
 pub mod media;
 pub mod settings;
 
+use oxarr_types::{EntityKind, LibraryKind};
+
 pub use auth::{account_page, login_page, setup_page};
 pub use layout::{auth_layout, base_layout};
 pub use libraries::libraries_page;
 pub use media::{library_media_page, media_cards, media_detail_page};
 pub use settings::settings_page;
+
+/// Human-facing UI labels for domain enums.
+/// Kept in the UI layer so `oxarr-types` stays pure domain data and future i18n
+/// can resolve localized strings without touching shared domain/Wasm contracts.
+pub(crate) trait UiLabel {
+    fn label(self) -> &'static str;
+}
+
+impl UiLabel for LibraryKind {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Movie => "Movies",
+            Self::Series => "TV Shows",
+        }
+    }
+}
+
+impl UiLabel for EntityKind {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Movie => "Movie",
+            Self::Series => "TV Show",
+            Self::Collection => "Collection",
+        }
+    }
+}

@@ -190,4 +190,39 @@ mod tests {
         let fps = stream.frame_rate().expect("should parse fps");
         assert!((fps - 23.976).abs() < 0.001);
     }
+
+    #[test]
+    fn converts_ffprobe_output_to_media_info() {
+        let output = parse_str(SAMPLE_JSON).expect("should parse valid ffprobe json");
+        let info = oxarr_types::MediaInfo::from(&output);
+
+        assert_eq!(info.container.as_deref(), Some("matroska,webm"));
+        assert_eq!(info.duration_ms, Some(7_200_000));
+        assert_eq!(info.streams.len(), 3);
+        assert_eq!(info.chapters.len(), 1);
+        assert_eq!(info.chapters[0].title.as_deref(), Some("Prologue"));
+
+        assert!(matches!(
+            &info.streams[0].kind,
+            oxarr_types::MediaStreamKind::Video {
+                width: Some(3840),
+                height: Some(2160),
+                ..
+            }
+        ));
+        assert!(info.streams[0].is_default);
+        assert!(!info.streams[0].is_forced);
+
+        assert!(matches!(
+            &info.streams[1].kind,
+            oxarr_types::MediaStreamKind::Audio {
+                channels: Some(6),
+                sample_rate_hz: Some(48_000),
+                ..
+            }
+        ));
+
+        assert_eq!(info.streams[2].kind, oxarr_types::MediaStreamKind::Subtitle);
+        assert!(info.streams[2].is_forced);
+    }
 }

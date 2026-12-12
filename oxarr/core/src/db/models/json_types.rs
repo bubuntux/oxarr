@@ -1,4 +1,4 @@
-use oxarr_types::{ClassifierCondition, EntityMetadata};
+use oxarr_types::{ClassifierCondition, EntityMetadata, MediaInfo};
 use sea_orm::FromJsonQueryResult;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -14,3 +14,7 @@ pub struct ClassifierConditionList(pub Vec<ClassifierCondition>);
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, FromJsonQueryResult)]
 #[serde(transparent)]
 pub struct UuidList(pub Vec<Uuid>);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, FromJsonQueryResult)]
+#[serde(transparent)]
+pub struct DbMediaInfo(pub MediaInfo);

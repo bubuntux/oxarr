@@ -1,96 +1,156 @@
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use strum::{AsRefStr, EnumString};
 use uuid::Uuid;
 
-use crate::media::{CollectionDetails, MovieDetails};
+use crate::media::{Collection, EntityMetadata, ItemHeader, Movie, Series};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+/// Discriminant identifying the media kind of a catalog entity.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, AsRefStr,
+    EnumString,
+)]
 #[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case", ascii_case_insensitive)]
 pub enum EntityKind {
     Movie,
     Collection,
     Series,
 }
 
-impl EntityKind {
-    /// The physical library kinds configurable on disk.
-    pub const LIBRARY_KINDS: &'static [EntityKind] = &[EntityKind::Movie, EntityKind::Series];
+/// A typed catalog item used where heterogeneous media records are handled together
+/// (library grids, global search, Jellyfin `/Items`, and generic persistence).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "data", rename_all = "snake_case")]
+pub enum CatalogItem {
+    Movie(Movie),
+    Collection(Collection),
+    Series(Series),
+}
 
-    pub fn value(&self) -> &'static str {
+impl CatalogItem {
+    pub fn kind(&self) -> EntityKind {
         match self {
-            Self::Movie => "movie",
-            Self::Series => "series",
-            Self::Collection => "collection",
+            Self::Movie(_) => EntityKind::Movie,
+            Self::Collection(_) => EntityKind::Collection,
+            Self::Series(_) => EntityKind::Series,
         }
     }
 
-    pub fn label(&self) -> &'static str {
+    pub fn header(&self) -> &ItemHeader {
         match self {
-            Self::Movie => "Movies",
-            Self::Series => "TV Shows",
-            Self::Collection => "Collections",
+            Self::Movie(m) => &m.header,
+            Self::Collection(c) => &c.header,
+            Self::Series(s) => &s.header,
         }
     }
 
-    pub fn from_value(s: &str) -> Option<Self> {
-        match s.to_lowercase().as_str() {
-            "movie" => Some(Self::Movie),
-            "series" => Some(Self::Series),
-            "collection" => Some(Self::Collection),
+    pub fn header_mut(&mut self) -> &mut ItemHeader {
+        match self {
+            Self::Movie(m) => &mut m.header,
+            Self::Collection(c) => &mut c.header,
+            Self::Series(s) => &mut s.header,
+        }
+    }
+
+    pub fn id(&self) -> Uuid {
+        self.header().id
+    }
+
+    pub fn library_id(&self) -> Option<Uuid> {
+        self.header().library_id
+    }
+
+    pub fn title(&self) -> &str {
+        &self.header().title
+    }
+
+    pub fn monitored(&self) -> bool {
+        self.header().monitored
+    }
+
+    pub fn external_ids(&self) -> &BTreeMap<String, String> {
+        &self.header().external_ids
+    }
+
+    pub fn metadata(&self) -> &EntityMetadata {
+        &self.header().metadata
+    }
+
+    pub fn original_title(&self) -> Option<&str> {
+        match self {
+            Self::Movie(m) => m.original_title.as_deref(),
+            Self::Series(s) => s.original_title.as_deref(),
+            Self::Collection(_) => None,
+        }
+    }
+
+    pub fn original_language(&self) -> Option<&str> {
+        match self {
+            Self::Movie(m) => m.original_language.as_deref(),
+            Self::Series(s) => s.original_language.as_deref(),
+            Self::Collection(_) => None,
+        }
+    }
+
+    pub fn as_movie(&self) -> Option<&Movie> {
+        match self {
+            Self::Movie(m) => Some(m),
             _ => None,
         }
     }
+
+    pub fn into_movie(self) -> Result<Movie, Self> {
+        match self {
+            Self::Movie(m) => Ok(m),
+            other => Err(other),
+        }
+    }
+
+    pub fn as_collection(&self) -> Option<&Collection> {
+        match self {
+            Self::Collection(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    pub fn into_collection(self) -> Result<Collection, Self> {
+        match self {
+            Self::Collection(c) => Ok(c),
+            other => Err(other),
+        }
+    }
+
+    pub fn as_series(&self) -> Option<&Series> {
+        match self {
+            Self::Series(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    pub fn into_series(self) -> Result<Series, Self> {
+        match self {
+            Self::Series(s) => Ok(s),
+            other => Err(other),
+        }
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Library {
-    pub id: Uuid,
-    pub name: String,
-    pub kind: EntityKind,
-    pub root_path: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+impl From<Movie> for CatalogItem {
+    fn from(movie: Movie) -> Self {
+        Self::Movie(movie)
+    }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EntityMetadata {
-    pub overview: Option<String>,
-    pub poster_url: Option<String>,
-    pub backdrop_url: Option<String>,
-    pub genres: Vec<String>,
+impl From<Collection> for CatalogItem {
+    fn from(collection: Collection) -> Self {
+        Self::Collection(collection)
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct SeriesDetails {
-    pub year: Option<u16>,
-    pub status: Option<String>,
-    pub network: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", content = "data", rename_all = "snake_case")]
-pub enum EntityDetails {
-    Movie(MovieDetails),
-    Collection(CollectionDetails),
-    Series(SeriesDetails),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Entity {
-    pub id: Uuid,
-    pub kind: EntityKind,
-    pub library_id: Option<Uuid>,
-    pub title: String,
-    pub original_title: Option<String>,
-    /// BCP-47 / ISO-639 language tag of the original work (e.g. `"en"`, `"ja"`, `"ko"`).
-    pub original_language: Option<String>,
-    pub monitored: bool,
-    /// External provider -> identifier map (e.g. `{"tmdb": "603", "imdb": "tt0133093"}`).
-    pub external_ids: BTreeMap<String, String>,
-    pub metadata: EntityMetadata,
-    pub details: EntityDetails,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+impl From<Series> for CatalogItem {
+    fn from(series: Series) -> Self {
+        Self::Series(series)
+    }
 }
