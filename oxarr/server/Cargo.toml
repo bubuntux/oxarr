@@ -10,7 +10,7 @@ oxarr-core = { path = "../core" }
 anyhow.workspace = true
 async-trait.workspace = true
 axum = "0.8"
-axum-login = "0.18"
+axum-login = "0.19"
 bytesize = "2"
 chrono.workspace = true
 serde.workspace = true
