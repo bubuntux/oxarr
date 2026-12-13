@@ -50,14 +50,13 @@ oxarr/
 ├── devenv.yaml                 # devenv inputs (nixpkgs, rust-overlay)
 ├── docs/                       # Project documentation
 │   └── architecture.md         # System architecture and design principles
-├── oxarr/
-│   ├── types/                  # Canonical shared data structures across host and plugins
-│   ├── core/                   # Database access (SeaORM/SQLite), scanner, watcher, metadata aggregator
-│   ├── parser/                 # Media filename tokenization and release parsing engine
-│   ├── probe/                  # Media probing and ffprobe inspection engine
-│   └── server/                 # Axum HTTP routes, background worker tasks, WebUI, Jellyfin API
-└── plugins/
-    └── tmdb/                   # Reference Wasm metadata plugin
+└── oxarr/
+    ├── types/                  # Canonical shared data structures across host and plugins
+    ├── migration/              # Embedded SeaORM SQLite schema migrations
+    ├── core/                   # Database access (SeaORM/SQLite), scanner, watcher, metadata aggregator
+    ├── parser/                 # Media filename tokenization and release parsing engine
+    ├── probe/                  # Media probing and ffprobe inspection engine
+    └── server/                 # Axum HTTP routes, background worker tasks, WebUI, Jellyfin API
 ```
 
 ---

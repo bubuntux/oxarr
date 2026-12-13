@@ -7,7 +7,6 @@ members = [
     "oxarr/parser",
     "oxarr/probe",
     "oxarr/server",
-    "plugins/tmdb",
 ]
 
 [workspace.package]
