@@ -17,7 +17,7 @@ env:
 
 jobs:
   lint:
-    name: Lint & Wasm Check (devenv)
+    name: Lint & Wasm Check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -52,7 +52,7 @@ jobs:
         run: devenv shell -- cargo check -p oxarr-types --target wasm32-unknown-unknown
 
   test:
-    name: Test (devenv)
+    name: Test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -90,8 +90,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Run cargo-deny
-        uses: EmbarkStudios/cargo-deny-action@v2
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
         with:
-          command: check
-          arguments: ""
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Use devenv binary cache
+        uses: cachix/cachix-action@v18
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile install --accept-flake-config nixpkgs#devenv
+
+      - name: Run cargo-deny
+        run: devenv shell -- cargo deny check
