@@ -2185,7 +2185,6 @@ dependencies = [
  "chrono",
  "maud",
  "oxarr-core",
- "oxarr-parser",
  "oxarr-types",
  "serde",
  "serde_json",

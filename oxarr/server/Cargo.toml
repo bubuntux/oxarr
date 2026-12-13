@@ -7,7 +7,6 @@ license-file.workspace = true
 [dependencies]
 oxarr-types.workspace = true
 oxarr-core = { path = "../core" }
-oxarr-parser = { path = "../parser" }
 anyhow.workspace = true
 async-trait.workspace = true
 axum = "0.8"

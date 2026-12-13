@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod routes;
 pub mod ui;
 
 use std::io::IsTerminal;
@@ -6,30 +7,15 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::extract::{Form, Path, Query, State};
-use axum::http::{header, StatusCode};
-use axum::response::{Html, IntoResponse, Redirect, Response};
+use axum::response::Redirect;
 use axum::routing::{get, post};
 use axum::Router;
-use chrono::Utc;
-use maud::Markup;
-use oxarr_core::{
-    new_id, Database, LibraryScanner, MetadataAggregator, TmdbProvider, TvMazeProvider,
-};
-use oxarr_types::{
-    CatalogEntry, CatalogItem, Library, LibraryKind, MediaAsset, MediaInfo, Movie, MovieDetails,
-    ProviderMediaMetadata, Series, SeriesDetails, User,
-};
-use serde::Deserialize;
+use oxarr_core::{Database, LibraryScanner, MetadataAggregator, TmdbProvider, TvMazeProvider};
 use tower_http::trace::TraceLayer;
 use tower_sessions::session_store::ExpiredDeletion;
 use tracing_subscriber::EnvFilter;
-use uuid::Uuid;
 
-use crate::auth::{
-    AdminUser, AuthAccount, Credentials, CurrentUser, OxarrAuthSession, SeaOrmSessionStore,
-};
-use crate::ui::layout::LOGO_SVG;
+use crate::auth::SeaOrmSessionStore;
 
 #[derive(Clone)]
 pub(crate) struct AppState {
@@ -38,105 +24,67 @@ pub(crate) struct AppState {
     pub(crate) aggregator: Arc<MetadataAggregator>,
 }
 
-#[derive(Deserialize)]
-struct CreateLibraryForm {
-    name: String,
-    root_path: String,
-    kind: String,
-}
-
-#[derive(Deserialize)]
-struct CreateUserForm {
-    username: String,
-    password: String,
-    #[serde(default)]
-    is_admin: bool,
-}
-
-#[derive(Deserialize)]
-struct SetupForm {
-    username: String,
-    password: String,
-    confirm_password: String,
-}
-
-#[derive(Deserialize)]
-struct LoginForm {
-    username: String,
-    password: String,
-    #[serde(default)]
-    next: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct ChangePasswordForm {
-    current_password: String,
-    new_password: String,
-    confirm_password: String,
-}
-
-#[derive(Deserialize)]
-struct ResetPasswordForm {
-    password: String,
-}
-
-#[derive(Deserialize)]
-struct LoginQueryParams {
-    #[serde(default)]
-    next: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct SettingsQueryParams {
-    #[serde(default)]
-    notice: Option<String>,
-    #[serde(default)]
-    error: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct SearchQueryParams {
-    #[serde(default)]
-    q: String,
-}
-
 pub(crate) fn build_app_with_store(state: AppState) -> (Router, SeaOrmSessionStore) {
     let (auth_layer, session_store) = auth::build_auth_layer(state.db.clone());
 
     let protected = Router::new()
         .route("/", get(|| async { Redirect::to("/libraries") }))
-        .route("/libraries", get(list_libraries).post(create_library))
-        .route("/libraries/{id}", get(view_library))
-        .route("/libraries/{id}/edit", post(update_library))
-        .route("/libraries/{id}/delete", post(delete_library))
-        .route("/libraries/{id}/search", get(search_library_media))
-        .route("/libraries/{id}/scan", post(scan_library))
-        .route("/media/{id}", get(media_detail_page))
-        .route("/account", get(account_page))
-        .route("/account/password", post(change_own_password))
-        .route("/settings", get(settings_page))
-        .route("/settings/users", post(create_user))
+        .route(
+            "/libraries",
+            get(routes::libraries::list_libraries).post(routes::libraries::create_library),
+        )
+        .route("/libraries/{id}", get(routes::libraries::view_library))
+        .route(
+            "/libraries/{id}/edit",
+            post(routes::libraries::update_library),
+        )
+        .route(
+            "/libraries/{id}/delete",
+            post(routes::libraries::delete_library),
+        )
+        .route(
+            "/libraries/{id}/search",
+            get(routes::libraries::search_library_media),
+        )
+        .route(
+            "/libraries/{id}/scan",
+            post(routes::libraries::scan_library),
+        )
+        .route("/media/{id}", get(routes::libraries::media_detail_page))
+        .route("/account", get(routes::auth::account_page))
+        .route("/account/password", post(routes::auth::change_own_password))
+        .route("/settings", get(routes::settings::settings_page))
+        .route("/settings/users", post(routes::settings::create_user))
         .route(
             "/settings/users/{id}/libraries",
-            post(update_user_libraries),
+            post(routes::settings::update_user_libraries),
         )
         .route(
             "/settings/users/{id}/password",
-            post(admin_reset_user_password),
+            post(routes::settings::admin_reset_user_password),
         )
-        .route("/settings/users/{id}/delete", post(delete_user))
+        .route(
+            "/settings/users/{id}/delete",
+            post(routes::settings::delete_user),
+        )
         .route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
             auth::require_auth,
         ));
 
     let router = Router::new()
-        .route("/logo.svg", get(logo_handler))
-        .route("/favicon.ico", get(logo_handler))
-        .route("/favicon.svg", get(logo_handler))
-        .route("/setup", get(setup_page).post(setup_submit))
-        .route("/login", get(login_page).post(login_submit))
-        .route("/logout", post(logout_submit))
+        .route("/logo.svg", get(routes::logo_handler))
+        .route("/favicon.ico", get(routes::logo_handler))
+        .route("/favicon.svg", get(routes::logo_handler))
+        .route(
+            "/setup",
+            get(routes::auth::setup_page).post(routes::auth::setup_submit),
+        )
+        .route(
+            "/login",
+            get(routes::auth::login_page).post(routes::auth::login_submit),
+        )
+        .route("/logout", post(routes::auth::logout_submit))
         .merge(protected)
         .layer(auth_layer)
         .layer(TraceLayer::new_for_http())
@@ -232,765 +180,6 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn setup_page(State(state): State<AppState>) -> Response {
-    if state.db.count_users().await.unwrap_or(0) > 0 {
-        return Redirect::to("/login").into_response();
-    }
-    ui::setup_page(None).into_response()
-}
-
-async fn setup_submit(
-    State(state): State<AppState>,
-    mut auth_session: OxarrAuthSession,
-    Form(form): Form<SetupForm>,
-) -> Response {
-    if state.db.count_users().await.unwrap_or(0) > 0 {
-        return Redirect::to("/login").into_response();
-    }
-
-    let username = match oxarr_core::auth::validate_username(&form.username) {
-        Ok(u) => u,
-        Err(err) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                ui::setup_page(Some(&err.to_string())),
-            )
-                .into_response();
-        }
-    };
-
-    if let Err(err) = oxarr_core::auth::validate_password(&form.password) {
-        return (
-            StatusCode::BAD_REQUEST,
-            ui::setup_page(Some(&err.to_string())),
-        )
-            .into_response();
-    }
-
-    if form.password != form.confirm_password {
-        return (
-            StatusCode::BAD_REQUEST,
-            ui::setup_page(Some("Passwords do not match")),
-        )
-            .into_response();
-    }
-
-    let Ok(password_hash) = auth::hash_password_blocking(form.password).await else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ui::setup_page(Some("Failed to hash password")),
-        )
-            .into_response();
-    };
-
-    match state
-        .db
-        .create_initial_admin(new_id(), &username, &password_hash, Utc::now())
-        .await
-    {
-        Ok(Some(user)) => {
-            let account = AuthAccount {
-                user,
-                password_hash,
-            };
-            if auth_session.login(&account).await.is_err() {
-                return Redirect::to("/login").into_response();
-            }
-            Redirect::to("/libraries").into_response()
-        }
-        Ok(None) => Redirect::to("/login").into_response(),
-        Err(_) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ui::setup_page(Some("Failed to create administrator account")),
-        )
-            .into_response(),
-    }
-}
-
-async fn login_page(
-    State(state): State<AppState>,
-    auth_session: OxarrAuthSession,
-    Query(query): Query<LoginQueryParams>,
-) -> Response {
-    if state.db.count_users().await.unwrap_or(0) == 0 {
-        return Redirect::to("/setup").into_response();
-    }
-
-    let safe_next = query
-        .next
-        .as_deref()
-        .filter(|n| auth::sanitize_next_url(Some(n)) == *n);
-
-    if auth_session.user.is_some() {
-        return Redirect::to(safe_next.unwrap_or("/libraries")).into_response();
-    }
-
-    ui::login_page(None, safe_next).into_response()
-}
-
-async fn login_submit(
-    State(state): State<AppState>,
-    mut auth_session: OxarrAuthSession,
-    Form(form): Form<LoginForm>,
-) -> Response {
-    if state.db.count_users().await.unwrap_or(0) == 0 {
-        return Redirect::to("/setup").into_response();
-    }
-
-    let safe_next = form
-        .next
-        .as_deref()
-        .filter(|n| auth::sanitize_next_url(Some(n)) == *n);
-
-    let creds = Credentials {
-        username: form.username,
-        password: form.password,
-    };
-
-    match auth_session.authenticate(creds).await {
-        Ok(Some(account)) => {
-            if auth_session.login(&account).await.is_err() {
-                return (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    ui::login_page(Some("Failed to establish session"), safe_next),
-                )
-                    .into_response();
-            }
-            Redirect::to(auth::sanitize_next_url(safe_next)).into_response()
-        }
-        Ok(None) => (
-            StatusCode::UNAUTHORIZED,
-            ui::login_page(Some("Invalid username or password"), safe_next),
-        )
-            .into_response(),
-        Err(_) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ui::login_page(Some("Authentication error"), safe_next),
-        )
-            .into_response(),
-    }
-}
-
-async fn logout_submit(mut auth_session: OxarrAuthSession) -> Response {
-    let _ = auth_session.logout().await;
-    Redirect::to("/login").into_response()
-}
-
-async fn render_libraries(
-    state: &AppState,
-    user: &User,
-    notice: Option<&str>,
-    error: Option<&str>,
-) -> Markup {
-    let libs = state
-        .db
-        .list_accessible_libraries(user)
-        .await
-        .unwrap_or_default();
-    ui::libraries_page(&libs, user, notice, error)
-}
-
-async fn list_libraries(
-    State(state): State<AppState>,
-    CurrentUser(user): CurrentUser,
-    Query(query): Query<SettingsQueryParams>,
-) -> Markup {
-    render_libraries(
-        &state,
-        &user,
-        query.notice.as_deref(),
-        query.error.as_deref(),
-    )
-    .await
-}
-
-fn validate_library_form(form: &CreateLibraryForm) -> Result<(String, String, LibraryKind), &'static str> {
-    let name = form.name.trim();
-    if name.is_empty() {
-        return Err("Library name cannot be empty");
-    }
-    let root_path = form.root_path.trim();
-    if root_path.is_empty() {
-        return Err("Root folder path cannot be empty");
-    }
-    let kind = form
-        .kind
-        .parse::<LibraryKind>()
-        .map_err(|_| "Invalid library media type")?;
-    Ok((name.to_owned(), root_path.to_owned(), kind))
-}
-
-async fn create_library(
-    State(state): State<AppState>,
-    AdminUser(admin): AdminUser,
-    Form(form): Form<CreateLibraryForm>,
-) -> Response {
-    let (name, root_path, kind) = match validate_library_form(&form) {
-        Ok(vals) => vals,
-        Err(msg) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                render_libraries(&state, &admin, None, Some(msg)).await,
-            )
-                .into_response();
-        }
-    };
-
-    let now = Utc::now();
-    let lib = Library {
-        id: new_id(),
-        name,
-        kind,
-        root_path,
-        created_at: now,
-        updated_at: now,
-    };
-    if let Err(err) = state.db.insert_library(&lib).await {
-        tracing::warn!(error = %err, "failed to create library");
-        return (
-            StatusCode::BAD_REQUEST,
-            render_libraries(
-                &state,
-                &admin,
-                None,
-                Some("Could not create library (name or root path may already exist, or type is unsupported)"),
-            )
-            .await,
-        )
-            .into_response();
-    }
-
-    Redirect::to("/libraries?notice=Library+created").into_response()
-}
-
-async fn update_library(
-    State(state): State<AppState>,
-    AdminUser(admin): AdminUser,
-    Path(id): Path<Uuid>,
-    Form(form): Form<CreateLibraryForm>,
-) -> Response {
-    let Ok(Some(mut existing)) = state.db.get_library(id).await else {
-        return (StatusCode::NOT_FOUND, "Library not found").into_response();
-    };
-
-    let (name, root_path, kind) = match validate_library_form(&form) {
-        Ok(vals) => vals,
-        Err(msg) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                render_libraries(&state, &admin, None, Some(msg)).await,
-            )
-                .into_response();
-        }
-    };
-
-    existing.name = name;
-    existing.root_path = root_path;
-    existing.kind = kind;
-    existing.updated_at = Utc::now();
-
-    if let Err(err) = state.db.update_library(&existing).await {
-        tracing::warn!(library_id = %id, error = %err, "failed to update library");
-        return (
-            StatusCode::BAD_REQUEST,
-            render_libraries(
-                &state,
-                &admin,
-                None,
-                Some("Could not update library (name or root path may already exist)"),
-            )
-            .await,
-        )
-            .into_response();
-    }
-
-    Redirect::to("/libraries?notice=Library+updated").into_response()
-}
-
-async fn delete_library(
-    State(state): State<AppState>,
-    AdminUser(_admin): AdminUser,
-    Path(id): Path<Uuid>,
-) -> Response {
-    match state.db.delete_library(id).await {
-        Ok(true) => Redirect::to("/libraries?notice=Library+deleted").into_response(),
-        Ok(false) => (StatusCode::NOT_FOUND, "Library not found").into_response(),
-        Err(err) => {
-            tracing::error!(library_id = %id, error = %err, "failed to delete library");
-            (StatusCode::INTERNAL_SERVER_ERROR, "Failed to delete library").into_response()
-        }
-    }
-}
-
-async fn view_library(
-    State(state): State<AppState>,
-    CurrentUser(user): CurrentUser,
-    Path(id): Path<Uuid>,
-) -> Response {
-    let Ok(Some(lib)) = state.db.get_library(id).await else {
-        return (StatusCode::NOT_FOUND, "Library not found").into_response();
-    };
-
-    if !state
-        .db
-        .user_can_access_library(user.id, id)
-        .await
-        .unwrap_or(false)
-    {
-        return (StatusCode::FORBIDDEN, "Access denied").into_response();
-    }
-
-    let entities = state
-        .db
-        .list_entities_in_library(id)
-        .await
-        .unwrap_or_default();
-
-    ui::library_media_page(&lib, &entities, &user).into_response()
-}
-
-async fn search_library_media(
-    State(state): State<AppState>,
-    CurrentUser(user): CurrentUser,
-    Path(id): Path<Uuid>,
-    Query(params): Query<SearchQueryParams>,
-) -> Response {
-    if !state
-        .db
-        .user_can_access_library(user.id, id)
-        .await
-        .unwrap_or(false)
-    {
-        return (StatusCode::FORBIDDEN, "Access denied").into_response();
-    }
-
-    let entities = state
-        .db
-        .list_entities_in_library(id)
-        .await
-        .unwrap_or_default();
-
-    let query = params.q.trim().to_lowercase();
-    let filtered: Vec<CatalogItem> = if query.is_empty() {
-        entities
-    } else {
-        entities
-            .into_iter()
-            .filter(|e| e.title().to_lowercase().contains(&query))
-            .collect()
-    };
-
-    ui::media_cards(&filtered).into_response()
-}
-
-async fn media_detail_page(
-    State(state): State<AppState>,
-    CurrentUser(user): CurrentUser,
-    Path(id): Path<Uuid>,
-) -> Response {
-    let Ok(Some(entity)) = state.db.get_entity(id).await else {
-        return (StatusCode::NOT_FOUND, "Media title not found").into_response();
-    };
-
-    let allowed = match entity.library_id() {
-        Some(lib_id) => state
-            .db
-            .user_can_access_library(user.id, lib_id)
-            .await
-            .unwrap_or(false),
-        None => user.is_admin,
-    };
-    if !allowed {
-        return (StatusCode::FORBIDDEN, "Access denied").into_response();
-    }
-
-    let assets = state
-        .db
-        .list_entity_media_assets(id)
-        .await
-        .unwrap_or_default();
-
-    ui::media_detail_page(&entity, &assets, &user).into_response()
-}
-
-async fn scan_library(
-    State(state): State<AppState>,
-    AdminUser(_admin): AdminUser,
-    Path(id): Path<Uuid>,
-) -> Response {
-    let Ok(Some(lib)) = state.db.get_library(id).await else {
-        return Html("<button class='btn'>Scan Failed (Not Found)</button>".to_owned())
-            .into_response();
-    };
-
-    let mut stream = state.scanner.scan_directory(&lib.root_path);
-    let db = state.db.clone();
-    let aggregator = state.aggregator.clone();
-    let lib_kind = lib.kind;
-
-    tokio::spawn(async move {
-        while let Some(scanned) = stream.recv().await {
-            let entity_id = new_id();
-
-            let entity_kind = lib_kind.primary_entity_kind();
-            let agg = aggregator
-                .resolve_and_aggregate(&scanned.parsed.title, scanned.parsed.year, entity_kind)
-                .await
-                .ok()
-                .flatten();
-
-            let now = Utc::now();
-            let make_entry = |title, external_ids, metadata| CatalogEntry {
-                id: entity_id,
-                library_id: Some(id),
-                title,
-                monitored: true,
-                external_ids,
-                metadata,
-                created_at: now,
-                updated_at: now,
-            };
-
-            let item = match (lib_kind, agg) {
-                (LibraryKind::Movie, Some(ProviderMediaMetadata::Movie(meta))) => {
-                    CatalogItem::Movie(Movie {
-                        entry: make_entry(meta.title, meta.external_ids, meta.metadata),
-                        details: meta.details,
-                    })
-                }
-                (LibraryKind::Series, Some(ProviderMediaMetadata::Series(meta))) => {
-                    CatalogItem::Series(Series {
-                        entry: make_entry(meta.title, meta.external_ids, meta.metadata),
-                        details: meta.details,
-                    })
-                }
-                (LibraryKind::Movie, _) => CatalogItem::Movie(Movie {
-                    entry: make_entry(
-                        scanned.parsed.title,
-                        std::collections::BTreeMap::new(),
-                        oxarr_types::EntityMetadata::default(),
-                    ),
-                    details: MovieDetails {
-                        year: scanned.parsed.year,
-                        ..MovieDetails::default()
-                    },
-                }),
-                (LibraryKind::Series, _) => CatalogItem::Series(Series {
-                    entry: make_entry(
-                        scanned.parsed.title,
-                        std::collections::BTreeMap::new(),
-                        oxarr_types::EntityMetadata::default(),
-                    ),
-                    details: SeriesDetails {
-                        year: scanned.parsed.year,
-                        ..SeriesDetails::default()
-                    },
-                }),
-            };
-
-            if db.insert_entity(&item).await.is_ok() {
-                let asset = MediaAsset {
-                    id: new_id(),
-                    entity_ids: vec![entity_id],
-                    path: scanned.path.to_string_lossy().to_string(),
-                    size_bytes: scanned.size_bytes,
-                    hash_blake3: scanned.hash_blake3,
-                    matched_classifier_ids: Vec::new(),
-                    quality_score: None,
-                    media_info: scanned.probe.map(MediaInfo::from),
-                    imported_at: Utc::now(),
-                };
-                let _ = db.insert_media_asset(&asset).await;
-            }
-        }
-    });
-
-    Html(
-        "<span class='badge' style='color: var(--success); border-color: var(--success);'>Scanning in background...</span>"
-            .to_owned(),
-    )
-    .into_response()
-}
-
-async fn account_page(CurrentUser(user): CurrentUser) -> Markup {
-    ui::account_page(&user, None, None)
-}
-
-async fn change_own_password(
-    State(state): State<AppState>,
-    mut auth_session: OxarrAuthSession,
-    Form(form): Form<ChangePasswordForm>,
-) -> Response {
-    let Some(current_account) = auth_session.user.clone() else {
-        return (StatusCode::UNAUTHORIZED, "Authentication required").into_response();
-    };
-    let user = current_account.user;
-
-    if !auth::verify_password_blocking(form.current_password, current_account.password_hash)
-        .await
-        .unwrap_or(false)
-    {
-        return (
-            StatusCode::BAD_REQUEST,
-            ui::account_page(&user, None, Some("Current password is incorrect")),
-        )
-            .into_response();
-    }
-
-    if let Err(err) = oxarr_core::auth::validate_password(&form.new_password) {
-        return (
-            StatusCode::BAD_REQUEST,
-            ui::account_page(&user, None, Some(&err.to_string())),
-        )
-            .into_response();
-    }
-
-    if form.new_password != form.confirm_password {
-        return (
-            StatusCode::BAD_REQUEST,
-            ui::account_page(&user, None, Some("New passwords do not match")),
-        )
-            .into_response();
-    }
-
-    let Ok(new_hash) = auth::hash_password_blocking(form.new_password).await else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ui::account_page(&user, None, Some("Failed to hash new password")),
-        )
-            .into_response();
-    };
-
-    if !state
-        .db
-        .update_user_password(user.id, &new_hash, Utc::now())
-        .await
-        .unwrap_or(false)
-    {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ui::account_page(&user, None, Some("Failed to update password")),
-        )
-            .into_response();
-    }
-
-    // Rotate this session's ID and update its stored auth_hash; other sessions holding
-    // the previous auth_hash are automatically invalidated by `axum-login`.
-    let _ = auth_session.session.cycle_id().await;
-    let updated_account = AuthAccount {
-        user: user.clone(),
-        password_hash: new_hash,
-    };
-    let _ = auth_session.login(&updated_account).await;
-
-    ui::account_page(&user, Some("Password updated"), None).into_response()
-}
-
-async fn render_settings(
-    state: &AppState,
-    admin: &User,
-    notice: Option<&str>,
-    error: Option<&str>,
-) -> Markup {
-    let users = state.db.list_users().await.unwrap_or_default();
-    let libraries = state.db.list_libraries().await.unwrap_or_default();
-
-    let mut users_with_libs = Vec::with_capacity(users.len());
-    for u in users {
-        let libs = if u.is_admin {
-            Vec::new()
-        } else {
-            state.db.list_user_libraries(u.id).await.unwrap_or_default()
-        };
-        users_with_libs.push((u, libs));
-    }
-
-    ui::settings_page(&users_with_libs, &libraries, admin, notice, error)
-}
-
-async fn settings_page(
-    State(state): State<AppState>,
-    AdminUser(admin): AdminUser,
-    Query(query): Query<SettingsQueryParams>,
-) -> Markup {
-    render_settings(
-        &state,
-        &admin,
-        query.notice.as_deref(),
-        query.error.as_deref(),
-    )
-    .await
-}
-
-async fn create_user(
-    State(state): State<AppState>,
-    AdminUser(admin): AdminUser,
-    Form(form): Form<CreateUserForm>,
-) -> Response {
-    let username = match oxarr_core::auth::validate_username(&form.username) {
-        Ok(u) => u,
-        Err(err) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                render_settings(&state, &admin, None, Some(&err.to_string())).await,
-            )
-                .into_response();
-        }
-    };
-
-    if let Err(err) = oxarr_core::auth::validate_password(&form.password) {
-        return (
-            StatusCode::BAD_REQUEST,
-            render_settings(&state, &admin, None, Some(&err.to_string())).await,
-        )
-            .into_response();
-    }
-
-    let Ok(password_hash) = auth::hash_password_blocking(form.password).await else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            render_settings(&state, &admin, None, Some("Failed to hash password")).await,
-        )
-            .into_response();
-    };
-
-    if state
-        .db
-        .insert_user(
-            new_id(),
-            &username,
-            &password_hash,
-            form.is_admin,
-            Utc::now(),
-        )
-        .await
-        .is_err()
-    {
-        return (
-            StatusCode::BAD_REQUEST,
-            render_settings(
-                &state,
-                &admin,
-                None,
-                Some("Could not create user (username may already exist)"),
-            )
-            .await,
-        )
-            .into_response();
-    }
-
-    Redirect::to("/settings?notice=User+created").into_response()
-}
-
-async fn update_user_libraries(
-    State(state): State<AppState>,
-    AdminUser(_admin): AdminUser,
-    Path(id): Path<Uuid>,
-    body: String,
-) -> Response {
-    let Ok(library_ids) = auth::parse_library_ids_form(&body) else {
-        return (StatusCode::BAD_REQUEST, "Invalid library ID").into_response();
-    };
-
-    let Ok(Some(_)) = state.db.get_user(id).await else {
-        return (StatusCode::NOT_FOUND, "User not found").into_response();
-    };
-
-    if state.db.set_user_libraries(id, &library_ids).await.is_err() {
-        return (StatusCode::BAD_REQUEST, "Failed to update library access").into_response();
-    }
-
-    Redirect::to("/settings?notice=Library+access+updated").into_response()
-}
-
-async fn admin_reset_user_password(
-    State(state): State<AppState>,
-    AdminUser(admin): AdminUser,
-    Path(id): Path<Uuid>,
-    Form(form): Form<ResetPasswordForm>,
-) -> Response {
-    if let Err(err) = oxarr_core::auth::validate_password(&form.password) {
-        return (
-            StatusCode::BAD_REQUEST,
-            render_settings(&state, &admin, None, Some(&err.to_string())).await,
-        )
-            .into_response();
-    }
-
-    let Ok(password_hash) = auth::hash_password_blocking(form.password).await else {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            render_settings(&state, &admin, None, Some("Failed to hash password")).await,
-        )
-            .into_response();
-    };
-
-    match state
-        .db
-        .update_user_password(id, &password_hash, Utc::now())
-        .await
-    {
-        Ok(true) => Redirect::to("/settings?notice=Password+updated").into_response(),
-        Ok(false) => (StatusCode::NOT_FOUND, "User not found").into_response(),
-        Err(_) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "Failed to update password",
-        )
-            .into_response(),
-    }
-}
-
-async fn delete_user(
-    State(state): State<AppState>,
-    AdminUser(admin): AdminUser,
-    Path(id): Path<Uuid>,
-) -> Response {
-    if id == admin.id {
-        return (
-            StatusCode::BAD_REQUEST,
-            render_settings(
-                &state,
-                &admin,
-                None,
-                Some("You cannot delete your own account"),
-            )
-            .await,
-        )
-            .into_response();
-    }
-
-    let Ok(Some(target)) = state.db.get_user(id).await else {
-        return (StatusCode::NOT_FOUND, "User not found").into_response();
-    };
-
-    if target.is_admin && state.db.count_admins().await.unwrap_or(0) <= 1 {
-        return (
-            StatusCode::BAD_REQUEST,
-            render_settings(
-                &state,
-                &admin,
-                None,
-                Some("Cannot delete the last administrator account"),
-            )
-            .await,
-        )
-            .into_response();
-    }
-
-    let _ = state.db.delete_user(id).await;
-    Redirect::to("/settings?notice=User+deleted").into_response()
-}
-
-async fn logo_handler() -> impl IntoResponse {
-    (
-        [
-            (header::CONTENT_TYPE, "image/svg+xml"),
-            (header::CACHE_CONTROL, "public, max-age=604800, immutable"),
-        ],
-        LOGO_SVG,
-    )
-}
-
 fn default_database_url() -> String {
     default_database_url_from(
         std::env::var("OXARR_DATA_DIR").ok().as_deref(),
@@ -1038,8 +227,14 @@ fn should_use_ansi() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::routes::logo_handler;
+    use crate::ui::layout::LOGO_SVG;
     use axum::body::{to_bytes, Body};
-    use axum::http::{header, Method, Request};
+    use axum::http::{header, Method, Request, StatusCode};
+    use axum::response::{IntoResponse, Response};
+    use chrono::Utc;
+    use oxarr_core::new_id;
+    use oxarr_types::{CatalogEntry, CatalogItem, MediaAsset, Movie, MovieDetails};
     use tower::ServiceExt;
 
     async fn test_app() -> (Router, Database) {
