@@ -17,7 +17,7 @@ serde.workspace = true
 serde_json.workspace = true
 time = "0.3"
 tokio = { workspace = true, features = ["full"] }
-tower-http = { version = "0.6", features = ["fs", "trace"] }
+tower-http = { version = "0.7", features = ["fs", "trace"] }
 tower-sessions = "0.14"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
