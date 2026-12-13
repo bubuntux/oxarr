@@ -1,8 +1,6 @@
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 
-/// Canonical metadata extracted from a media filename or release title.
+/// Structured metadata extracted from a media filename or release title.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ParsedMediaInfo {
     pub title: String,
@@ -26,14 +24,7 @@ pub struct ParsedMediaInfo {
     pub audio_channels: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_group: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub edition: Option<String>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub tags: BTreeMap<String, String>,
 }
-
-/// Backwards compatibility alias.
-pub type ParsedReleaseInfo = ParsedMediaInfo;
 
 /// Parses a media filename or release title into structured metadata.
 pub fn parse(filename: &str) -> ParsedMediaInfo {
@@ -47,19 +38,16 @@ pub fn parse(filename: &str) -> ParsedMediaInfo {
     });
     let season = parsed.season().and_then(|s| u32::try_from(s).ok());
     let episode = parsed.episode().and_then(|e| u32::try_from(e).ok());
-    let resolution = parsed.resolution().map(|s| s.to_string());
-    let source = parsed.source().map(|s| s.to_string());
-    let video_codec = parsed.codec().map(|s| s.to_string());
-    let audio_codec = parsed.audio().map(|s| s.to_string());
-    let audio_channels = parsed.audio_channels().map(|s| s.to_string());
-    let release_group = parsed.group().map(|s| s.to_string());
-
-    let mut tags = BTreeMap::new();
-    if let Some(network) = parsed.get("network").and_then(|v| v.as_str()) {
-        tags.insert("provider".to_owned(), network.to_string());
-    }
-
-    let provider = tags.get("provider").cloned();
+    let resolution = parsed.resolution().map(str::to_owned);
+    let source = parsed.source().map(str::to_owned);
+    let provider = parsed
+        .get("network")
+        .and_then(|v| v.as_str())
+        .map(str::to_owned);
+    let video_codec = parsed.codec().map(str::to_owned);
+    let audio_codec = parsed.audio().map(str::to_owned);
+    let audio_channels = parsed.audio_channels().map(str::to_owned);
+    let release_group = parsed.group().map(str::to_owned);
 
     ParsedMediaInfo {
         title,
@@ -73,8 +61,6 @@ pub fn parse(filename: &str) -> ParsedMediaInfo {
         audio_codec,
         audio_channels,
         release_group,
-        edition: None,
-        tags,
     }
 }
 
