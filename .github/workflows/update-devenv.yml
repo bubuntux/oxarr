@@ -1,0 +1,45 @@
+name: Update devenv.lock
+
+on:
+  schedule:
+    # Weekly on Mondays at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: Update devenv inputs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Use devenv binary cache
+        uses: cachix/cachix-action@v18
+        with:
+          name: devenv
+
+      - name: Install devenv
+        run: nix profile install --accept-flake-config nixpkgs#devenv
+
+      - name: Update devenv.lock
+        run: devenv update
+
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "build(deps): update devenv.lock"
+          title: "build(deps): update devenv.lock"
+          body: "Automated weekly update of `devenv.lock` via `devenv update`."
+          branch: chore/update-devenv-lock
+          delete-branch: true

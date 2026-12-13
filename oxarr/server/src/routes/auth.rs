@@ -5,6 +5,7 @@ use maud::Markup;
 use oxarr_core::new_id;
 use serde::Deserialize;
 use time::OffsetDateTime;
+use tower_sessions::Session;
 
 use crate::auth::{self, AuthAccount, Credentials, CurrentUser, OxarrAuthSession};
 use crate::{ui, AppState};
@@ -46,7 +47,7 @@ pub(crate) async fn setup_page(State(state): State<AppState>) -> Response {
 
 pub(crate) async fn setup_submit(
     State(state): State<AppState>,
-    mut auth_session: OxarrAuthSession,
+    auth_session: OxarrAuthSession,
     Form(form): Form<SetupForm>,
 ) -> Response {
     if state.db.count_users().await.unwrap_or(0) > 0 {
@@ -131,7 +132,7 @@ pub(crate) async fn login_page(
         .as_deref()
         .filter(|n| auth::sanitize_next_url(Some(n)) == *n);
 
-    if auth_session.user.is_some() {
+    if auth_session.user().await.is_some() {
         return Redirect::to(safe_next.unwrap_or("/libraries")).into_response();
     }
 
@@ -140,7 +141,7 @@ pub(crate) async fn login_page(
 
 pub(crate) async fn login_submit(
     State(state): State<AppState>,
-    mut auth_session: OxarrAuthSession,
+    auth_session: OxarrAuthSession,
     Form(form): Form<LoginForm>,
 ) -> Response {
     if state.db.count_users().await.unwrap_or(0) == 0 {
@@ -181,7 +182,7 @@ pub(crate) async fn login_submit(
     }
 }
 
-pub(crate) async fn logout_submit(mut auth_session: OxarrAuthSession) -> Response {
+pub(crate) async fn logout_submit(auth_session: OxarrAuthSession) -> Response {
     let _ = auth_session.logout().await;
     Redirect::to("/login").into_response()
 }
@@ -192,10 +193,11 @@ pub(crate) async fn account_page(CurrentUser(user): CurrentUser) -> Markup {
 
 pub(crate) async fn change_own_password(
     State(state): State<AppState>,
-    mut auth_session: OxarrAuthSession,
+    session: Session,
+    auth_session: OxarrAuthSession,
     Form(form): Form<ChangePasswordForm>,
 ) -> Response {
-    let Some(current_account) = auth_session.user.clone() else {
+    let Some(current_account) = auth_session.user().await else {
         return (StatusCode::UNAUTHORIZED, "Authentication required").into_response();
     };
     let user = current_account.user;
@@ -250,7 +252,7 @@ pub(crate) async fn change_own_password(
 
     // Rotate this session's ID and update its stored auth_hash; other sessions holding
     // the previous auth_hash are automatically invalidated by `axum-login`.
-    let _ = auth_session.session.cycle_id().await;
+    let _ = session.cycle_id().await;
     let updated_account = AuthAccount {
         user: user.clone(),
         password_hash: new_hash,

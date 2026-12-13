@@ -262,7 +262,8 @@ impl<S: Send + Sync> FromRequestParts<S> for CurrentUser {
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let auth_session = OxarrAuthSession::from_request_parts(parts, state).await?;
         auth_session
-            .user
+            .user()
+            .await
             .map(|account| CurrentUser(account.user))
             .ok_or((StatusCode::UNAUTHORIZED, "Authentication required"))
     }
@@ -277,11 +278,11 @@ impl<S: Send + Sync> FromRequestParts<S> for AdminUser {
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let auth_session = OxarrAuthSession::from_request_parts(parts, state).await?;
-        let Some(account) = auth_session.user else {
+        let Some(account) = auth_session.user().await else {
             return Err((StatusCode::UNAUTHORIZED, "Authentication required"));
         };
         let is_admin = auth_session
-            .backend
+            .backend()
             .has_perm(&account, Permission::Admin)
             .await
             .map_err(|_| {
@@ -375,7 +376,7 @@ pub(crate) async fn require_auth(
     req: Request,
     next: Next,
 ) -> Response {
-    if auth_session.user.is_some() {
+    if auth_session.user().await.is_some() {
         return next.run(req).await;
     }
 
