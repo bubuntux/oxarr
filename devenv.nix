@@ -16,6 +16,7 @@
   };
 
   packages = [
+    pkgs.cargo-deny
     pkgs.cargo-nextest
     pkgs.cargo-watch
     pkgs.ffmpeg-headless
