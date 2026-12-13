@@ -1,3 +1,4 @@
+use bytesize::ByteSize;
 use maud::{html, Markup};
 use oxarr_types::{
     CatalogItem, Library, MediaAsset, MediaInfo, MediaStream, MediaStreamKind, User,
@@ -5,16 +6,6 @@ use oxarr_types::{
 
 use super::layout::base_layout;
 use super::UiLabel;
-
-fn format_size(bytes: u64) -> String {
-    const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
-    const MIB: f64 = 1024.0 * 1024.0;
-    if bytes as f64 >= GIB {
-        format!("{:.2} GB", (bytes as f64) / GIB)
-    } else {
-        format!("{:.1} MB", (bytes as f64) / MIB)
-    }
-}
 
 pub fn media_cards(entities: &[CatalogItem]) -> Markup {
     html! {
@@ -256,7 +247,7 @@ pub fn media_detail_page(
                             "📁 " (asset.path)
                         }
                         div style="display: flex; gap: 0.75rem; color: var(--text-secondary); font-size: 0.875rem; margin-top: 0.35rem; align-items: center; flex-wrap: wrap;" {
-                            span { "Size: " (format_size(asset.size_bytes)) }
+                            span { "Size: " (ByteSize::b(asset.size_bytes).display().iec()) }
                             span { "• Imported: " (asset.imported_at.format("%Y-%m-%d %H:%M").to_string()) }
                             @if let Some(hash) = &asset.hash_blake3 {
                                 span class="badge" style="font-family: monospace; background: var(--bg-secondary);" {
