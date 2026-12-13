@@ -13,7 +13,7 @@
 
 ## Development Environment
 
-- **Dev shell:** `devenv` (`devenv.nix`) provides the pinned Rust toolchain (`wasm32-unknown-unknown` target), `cargo-nextest`, `cargo-watch`, `sea-orm-cli`, `sqlite`, and `gh`. (In sandboxes where `/run/user` is read-only, run `XDG_RUNTIME_DIR=/tmp devenv shell -- <cmd>`.)
+- **Dev shell:** `devenv` (`devenv.nix`) provides the pinned Rust toolchain (`wasm32-unknown-unknown` target), `cargo-nextest`, `cargo-watch`, `ffmpeg-headless`, `sea-orm-cli`, `sqlite`, and `gh`. (In sandboxes where `/run/user` is read-only, run `XDG_RUNTIME_DIR=/tmp devenv shell -- <cmd>`.)
 - **Workspace dependencies:** Only promote a crate to `[workspace.dependencies]` in root `Cargo.toml` when it is shared by two or more workspace members; keep single-crate dependencies in that member's own `Cargo.toml`.
 - **Domain types crate (`oxarr-types`):** `oxarr-types` contains pure domain definitions completely free of database, ORM, or runtime dependencies so Wasm plugins and host crates share pure contracts. Host crates (`oxarr-core`) manage their own persistence models and storage enums, mapping them to and from `oxarr-types` at repository boundaries.
 - **Idiomatic Rust First:** Always prefer and lean into the most idiomatic Rust design (make invalid states unrepresentable with strong types and enums, use proper ownership/borrowing, avoid stringly-typed or redundant discriminants). When discussing design choices or trade-offs, always highlight the most idiomatic Rust option wherever possible.

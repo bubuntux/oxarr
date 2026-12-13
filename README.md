@@ -8,13 +8,13 @@ Oxarr consolidates the multi-service `*Arr` ecosystem (Sonarr, Radarr, Prowlarr)
 
 - **Resource Efficient:** Single binary running on an embedded SQLite database (WAL mode).
 - **Hybrid Typed Catalog:** Shared `UUIDv7` entity identity paired with dedicated per-medium tables for movies, movie collections, TV/anime series, music, books, and custom Wasm media types.
-- **Dual Plugin System:** Fast native providers for standard protocols (Torznab, TMDB) and sandboxed WebAssembly (Wasm via Extism) for community plugins.
+- **Dual Plugin System:** Fast native providers for standard protocols (TMDB, TVMaze, Torznab) and sandboxed WebAssembly (Wasm via Extism) for community plugins.
 - **Unified Release Engine:** Single parser and scoring pipeline for torrent/Usenet releases.
-- **Modern Management UI:** Server-rendered hypermedia dashboard using Axum, Askama, and htmx.
+- **Modern Management UI:** Server-rendered hypermedia dashboard using Axum, Maud, and htmx.
 
 ## Development
 
-Oxarr uses [devenv](https://devenv.sh) to provide a pinned Rust toolchain, foreign WASM targets, and SQLite tools.
+Oxarr uses [devenv](https://devenv.sh) to provide a pinned Rust toolchain, the WebAssembly target, `ffmpeg`/`ffprobe`, and SQLite tools.
 
 ```bash
 # Enter development shell
