@@ -12,7 +12,6 @@ oxarr-probe = { path = "../probe" }
 anyhow.workspace = true
 argon2 = { version = "0.5", features = ["std"] }
 async-trait.workspace = true
-chrono.workspace = true
 notify = "6"
 notify-debouncer-mini = "0.4"
 rand_core = { version = "0.6", features = ["getrandom"] }
@@ -23,12 +22,13 @@ sea-orm = { workspace = true, features = [
     "sqlite-use-returning-for-3_35",
     "sqlx-dep",
     "sqlx-sqlite",
-    "with-chrono",
     "with-json",
+    "with-time",
     "with-uuid",
 ] }
 serde.workspace = true
 serde_json.workspace = true
+time.workspace = true
 tokio = { workspace = true, features = ["full"] }
 tracing = "0.1"
 uuid = { workspace = true, features = ["v7"] }

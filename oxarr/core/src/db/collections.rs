@@ -116,7 +116,7 @@ impl Database {
     }
 }
 
-fn chronological_movie_key(movie: &Movie) -> (bool, u16, Option<chrono::NaiveDate>, &str) {
+fn chronological_movie_key(movie: &Movie) -> (bool, u16, Option<time::Date>, &str) {
     (
         movie.details.year.is_none(),
         movie.details.year.unwrap_or(u16::MAX),

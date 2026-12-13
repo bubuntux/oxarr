@@ -1,5 +1,5 @@
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 /// Technical container, stream, and chapter specifications probed from a media file.
@@ -93,5 +93,6 @@ pub struct MediaAsset {
     pub quality_score: Option<i32>,
     /// Probed container, stream, and chapter details used by Jellyfin `/PlaybackInfo` and format matching.
     pub media_info: Option<MediaInfo>,
-    pub imported_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub imported_at: OffsetDateTime,
 }

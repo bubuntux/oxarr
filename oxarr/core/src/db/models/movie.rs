@@ -7,9 +7,9 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub entity_id: Uuid,
     pub year: Option<i32>,
-    pub in_cinemas_date: Option<Date>,
-    pub digital_release_date: Option<Date>,
-    pub physical_release_date: Option<Date>,
+    pub in_cinemas_date: Option<TimeDate>,
+    pub digital_release_date: Option<TimeDate>,
+    pub physical_release_date: Option<TimeDate>,
     pub runtime_minutes: Option<i32>,
     pub certification: Option<String>,
     pub studio: Option<String>,

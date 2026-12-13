@@ -27,11 +27,11 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use chrono::Utc;
+    use time::OffsetDateTime;
     use uuid::Uuid;
 
     fn sample_entry(title: &str) -> CatalogEntry {
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         CatalogEntry {
             id: Uuid::nil(),
             library_id: None,
@@ -133,8 +133,8 @@ mod tests {
                 },
             ],
             match_mode: MatchMode::All,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         };
 
         let json = serde_json::to_string(&classifier).expect("serialize Classifier");

@@ -2,13 +2,14 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use chrono::NaiveDate;
 use oxarr_types::{
     CollectionSummary, EntityKind, EntityMetadata, MovieDetails, MovieMetadata,
     ProviderMediaMetadata, SearchQuery, SearchResult,
 };
 use reqwest::Client;
 use serde::Deserialize;
+use time::macros::format_description;
+use time::Date;
 
 use super::MetadataProvider;
 
@@ -107,12 +108,11 @@ impl TmdbProvider {
             }
         }
 
+        let date_fmt = format_description!("[year]-[month]-[day]");
         let (year, digital_date) = match details.release_date.as_deref() {
             Some(date_str) => {
-                let parsed = NaiveDate::parse_from_str(date_str, "%Y-%m-%d").ok();
-                let year = parsed
-                    .as_ref()
-                    .and_then(|d| d.format("%Y").to_string().parse::<u16>().ok());
+                let parsed = Date::parse(date_str, date_fmt).ok();
+                let year = parsed.and_then(|d| u16::try_from(d.year()).ok());
                 (year, parsed)
             }
             None => (None, None),

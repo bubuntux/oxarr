@@ -16,8 +16,8 @@ pub struct Model {
     pub original_language: Option<String>,
     pub monitored: bool,
     pub metadata_json: DbEntityMetadata,
-    pub created_at: DateTimeUtc,
-    pub updated_at: DateTimeUtc,
+    pub created_at: TimeDateTimeWithTimeZone,
+    pub updated_at: TimeDateTimeWithTimeZone,
     #[sea_orm(belongs_to, from = "library_id", to = "id", on_delete = "Restrict")]
     pub library: BelongsTo<Option<super::library::Entity>>,
     #[sea_orm(has_one)]

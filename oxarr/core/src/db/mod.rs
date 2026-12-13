@@ -126,21 +126,23 @@ pub fn new_id() -> Uuid {
 mod tests {
     use std::collections::BTreeMap;
 
-    use chrono::{NaiveDate, SubsecRound, Utc};
     use oxarr_types::{
         CatalogEntry, CatalogItem, Classifier, ClassifierCondition, ClassifierRule, Collection,
         EntityKind, EntityMetadata, Library, LibraryKind, MatchMode, MediaAsset, MediaInfo,
         MediaStream, MediaStreamKind, Movie, MovieDetails, TextField, TextMatch,
     };
     use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
+    use time::{Date, Month, OffsetDateTime};
 
     use super::*;
 
-    fn sample_timestamp() -> chrono::DateTime<Utc> {
-        Utc::now().trunc_subsecs(3)
+    fn sample_timestamp() -> OffsetDateTime {
+        let now = OffsetDateTime::now_utc();
+        now.replace_nanosecond((now.nanosecond() / 1_000_000) * 1_000_000)
+            .expect("truncate subsecs")
     }
 
-    fn sample_entry(id: Uuid, title: &str, now: chrono::DateTime<Utc>) -> CatalogEntry {
+    fn sample_entry(id: Uuid, title: &str, now: OffsetDateTime) -> CatalogEntry {
         CatalogEntry {
             id,
             library_id: None,
@@ -153,7 +155,7 @@ mod tests {
         }
     }
 
-    fn sample_movie(id: Uuid, title: &str, year: Option<u16>, now: chrono::DateTime<Utc>) -> Movie {
+    fn sample_movie(id: Uuid, title: &str, year: Option<u16>, now: OffsetDateTime) -> Movie {
         Movie {
             entry: sample_entry(id, title, now),
             details: MovieDetails {
@@ -254,8 +256,9 @@ mod tests {
         let mut matrix_1 = sample_movie(matrix_1_id, "The Matrix", Some(1999), now);
         matrix_1.entry.library_id = Some(movie_lib.id);
         matrix_1.details.original_language = Some("en".to_owned());
-        matrix_1.details.in_cinemas_date = NaiveDate::from_ymd_opt(1999, 3, 31);
-        matrix_1.details.physical_release_date = NaiveDate::from_ymd_opt(1999, 9, 21);
+        matrix_1.details.in_cinemas_date = Date::from_calendar_date(1999, Month::March, 31).ok();
+        matrix_1.details.physical_release_date =
+            Date::from_calendar_date(1999, Month::September, 21).ok();
         matrix_1.details.runtime_minutes = Some(136);
         matrix_1.details.certification = Some("R".to_owned());
         matrix_1.details.studio = Some("Warner Bros.".to_owned());
@@ -268,7 +271,7 @@ mod tests {
         let matrix_2_id = new_id();
         let mut matrix_2 = sample_movie(matrix_2_id, "The Matrix Reloaded", Some(2003), now);
         matrix_2.entry.library_id = Some(movie_lib.id);
-        matrix_2.details.in_cinemas_date = NaiveDate::from_ymd_opt(2003, 5, 15);
+        matrix_2.details.in_cinemas_date = Date::from_calendar_date(2003, Month::May, 15).ok();
 
         let standalone_id = new_id();
         let mut standalone = sample_movie(standalone_id, "Inception", Some(2010), now);
@@ -539,7 +542,7 @@ mod tests {
         assert_eq!(fetched_hash, "hash1");
 
         // Sessions: insert, conflict check, upsert, load, expire, delete
-        let now_unix = now.timestamp();
+        let now_unix = now.unix_timestamp();
         assert!(db
             .insert_session("sess-1", r#"{"a":1}"#, now_unix + 3600)
             .await

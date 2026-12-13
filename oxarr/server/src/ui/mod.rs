@@ -5,6 +5,8 @@ pub mod media;
 pub mod settings;
 
 use oxarr_types::{EntityKind, LibraryKind};
+use time::macros::format_description;
+use time::OffsetDateTime;
 
 pub use auth::{account_page, login_page, setup_page};
 pub use layout::{auth_layout, base_layout};
@@ -36,4 +38,14 @@ impl UiLabel for EntityKind {
             Self::Collection => "Collection",
         }
     }
+}
+
+pub(crate) fn format_date(dt: OffsetDateTime) -> String {
+    let fmt = format_description!("[year]-[month]-[day]");
+    dt.format(fmt).unwrap_or_default()
+}
+
+pub(crate) fn format_datetime(dt: OffsetDateTime) -> String {
+    let fmt = format_description!("[year]-[month]-[day] [hour]:[minute]");
+    dt.format(fmt).unwrap_or_default()
 }

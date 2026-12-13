@@ -2,13 +2,14 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
 use async_trait::async_trait;
-use chrono::NaiveDate;
 use oxarr_types::{
     EntityKind, EntityMetadata, ProviderMediaMetadata, SearchQuery, SearchResult, SeriesDetails,
     SeriesMetadata,
 };
 use reqwest::Client;
 use serde::Deserialize;
+use time::macros::format_description;
+use time::Date;
 
 use super::MetadataProvider;
 
@@ -100,10 +101,11 @@ impl TvMazeProvider {
             }
         }
 
+        let date_fmt = format_description!("[year]-[month]-[day]");
         let year = show.premiered.as_deref().and_then(|p| {
-            NaiveDate::parse_from_str(p, "%Y-%m-%d")
+            Date::parse(p, date_fmt)
                 .ok()
-                .and_then(|d| d.format("%Y").to_string().parse::<u16>().ok())
+                .and_then(|d| u16::try_from(d.year()).ok())
         });
 
         let overview = show.summary.map(|s| strip_html_tags(&s));

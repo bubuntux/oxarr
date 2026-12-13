@@ -1,10 +1,10 @@
 use axum::extract::{Form, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use chrono::Utc;
 use maud::Markup;
 use oxarr_core::new_id;
 use serde::Deserialize;
+use time::OffsetDateTime;
 
 use crate::auth::{self, AuthAccount, Credentials, CurrentUser, OxarrAuthSession};
 use crate::{ui, AppState};
@@ -90,7 +90,12 @@ pub(crate) async fn setup_submit(
 
     match state
         .db
-        .create_initial_admin(new_id(), &username, &password_hash, Utc::now())
+        .create_initial_admin(
+            new_id(),
+            &username,
+            &password_hash,
+            OffsetDateTime::now_utc(),
+        )
         .await
     {
         Ok(Some(user)) => {
@@ -232,7 +237,7 @@ pub(crate) async fn change_own_password(
 
     if !state
         .db
-        .update_user_password(user.id, &new_hash, Utc::now())
+        .update_user_password(user.id, &new_hash, OffsetDateTime::now_utc())
         .await
         .unwrap_or(false)
     {

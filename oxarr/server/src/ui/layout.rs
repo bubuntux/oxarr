@@ -282,8 +282,8 @@ pub fn base_layout(title: &str, current_nav: &str, current_user: &User, content:
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
     use maud::html;
+    use time::OffsetDateTime;
     use uuid::Uuid;
 
     #[test]
@@ -292,8 +292,8 @@ mod tests {
             id: Uuid::nil(),
             username: "admin".to_owned(),
             is_admin: true,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         };
         let markup = base_layout("Dashboard", "libraries", &user, html! { p { "Hello" } });
         let html_str = markup.into_string();
@@ -310,8 +310,8 @@ mod tests {
             id: Uuid::nil(),
             username: "alice".to_owned(),
             is_admin: false,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         };
         let markup = base_layout("Dashboard", "libraries", &user, html! { p { "Hello" } });
         let html_str = markup.into_string();

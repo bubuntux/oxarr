@@ -1,6 +1,6 @@
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use strum::{AsRefStr, EnumString, VariantArray};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::entity::EntityKind;
@@ -43,6 +43,8 @@ pub struct Library {
     pub name: String,
     pub kind: LibraryKind,
     pub root_path: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
 }

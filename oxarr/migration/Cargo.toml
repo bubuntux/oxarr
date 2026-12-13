@@ -19,8 +19,8 @@ async-trait.workspace = true
 sea-orm-migration = { version = "2.0", default-features = false, features = [
     "runtime-tokio-rustls",
     "sqlx-sqlite",
-    "with-chrono",
     "with-json",
+    "with-time",
     "with-uuid",
 ] }
 tokio = { workspace = true, optional = true, features = ["macros", "rt-multi-thread"] }

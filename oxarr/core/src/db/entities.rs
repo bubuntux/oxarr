@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
-use chrono::{DateTime, Utc};
 use oxarr_types::{
     CatalogEntry, CatalogItem, Collection, EntityKind, Movie, MovieDetails, Series, SeriesDetails,
 };
@@ -9,6 +8,7 @@ use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseTransaction, EntityTrait, LoaderTrait,
     QueryFilter, QueryOrder, Set, TransactionTrait,
 };
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::models::enums::DbEntityKind;
@@ -381,7 +381,7 @@ impl Database {
         &self,
         id: Uuid,
         monitored: bool,
-        updated_at: DateTime<Utc>,
+        updated_at: OffsetDateTime,
     ) -> Result<bool> {
         let Some(existing) = entity::Entity::find_by_id(id).one(&self.conn).await? else {
             return Ok(false);

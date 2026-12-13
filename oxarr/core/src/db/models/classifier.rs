@@ -12,8 +12,8 @@ pub struct Model {
     pub name: String,
     pub match_all: bool,
     pub conditions_json: ClassifierRuleList,
-    pub created_at: DateTimeUtc,
-    pub updated_at: DateTimeUtc,
+    pub created_at: TimeDateTimeWithTimeZone,
+    pub updated_at: TimeDateTimeWithTimeZone,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

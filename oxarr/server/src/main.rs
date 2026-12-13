@@ -232,9 +232,9 @@ mod tests {
     use axum::body::{to_bytes, Body};
     use axum::http::{header, Method, Request, StatusCode};
     use axum::response::{IntoResponse, Response};
-    use chrono::Utc;
     use oxarr_core::new_id;
     use oxarr_types::{CatalogEntry, CatalogItem, MediaAsset, Movie, MovieDetails};
+    use time::OffsetDateTime;
     use tower::ServiceExt;
 
     async fn test_app() -> (Router, Database) {
@@ -854,7 +854,7 @@ mod tests {
         assert_eq!(updated.root_path, "/media/4k");
 
         // Populate library with a catalog entity and media asset, then delete library
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         let entity_id = new_id();
         let entity = CatalogItem::Movie(Movie {
             entry: CatalogEntry {

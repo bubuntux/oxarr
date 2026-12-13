@@ -83,7 +83,7 @@ pub fn settings_page(
                                         }
                                     }
                                     td style="padding: 1rem 0.5rem; color: var(--text-secondary); font-size: 0.875rem; white-space: nowrap;" {
-                                        (u.created_at.format("%Y-%m-%d").to_string())
+                                        (super::format_date(u.created_at))
                                     }
                                     td style="padding: 1rem 0.5rem; text-align: right;" {
                                         div style="display: inline-flex; gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end;" {

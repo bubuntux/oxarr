@@ -5,5 +5,4 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-parse-torrent-title = "2"
 serde.workspace = true

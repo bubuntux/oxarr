@@ -1,11 +1,11 @@
 use axum::extract::{Form, Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use chrono::Utc;
 use maud::Markup;
 use oxarr_core::new_id;
 use oxarr_types::User;
 use serde::Deserialize;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::NoticeQueryParams;
@@ -100,7 +100,7 @@ pub(crate) async fn create_user(
             &username,
             &password_hash,
             form.is_admin,
-            Utc::now(),
+            OffsetDateTime::now_utc(),
         )
         .await
         .is_err()
@@ -166,7 +166,7 @@ pub(crate) async fn admin_reset_user_password(
 
     match state
         .db
-        .update_user_password(id, &password_hash, Utc::now())
+        .update_user_password(id, &password_hash, OffsetDateTime::now_utc())
         .await
     {
         Ok(true) => Redirect::to("/settings?notice=Password+updated").into_response(),

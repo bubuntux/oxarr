@@ -13,8 +13,8 @@ pub struct Model {
     pub kind: DbLibraryKind,
     #[sea_orm(unique)]
     pub root_path: String,
-    pub created_at: DateTimeUtc,
-    pub updated_at: DateTimeUtc,
+    pub created_at: TimeDateTimeWithTimeZone,
+    pub updated_at: TimeDateTimeWithTimeZone,
     #[sea_orm(has_many)]
     pub entities: HasMany<super::entity::Entity>,
 }

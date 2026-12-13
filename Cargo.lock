@@ -601,10 +601,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
- "js-sys",
  "num-traits",
  "serde",
- "wasm-bindgen",
  "windows-link 0.2.1",
 ]
 
@@ -954,17 +952,6 @@ checksum = "5a23add41df1562121a9393cb065eab5146a1242410f23a644851e90cfd669d2"
 dependencies = [
  "parking",
  "pin-project-lite",
-]
-
-[[package]]
-name = "fastjs-regex"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1b4c4b59fcd632762f77b326d281d91a8a29330e5606d7d3c0d3089b3ac645d"
-dependencies = [
- "regex",
- "regex-syntax",
- "regress",
 ]
 
 [[package]]
@@ -1519,8 +1506,6 @@ checksum = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.2",
- "serde",
- "serde_core",
 ]
 
 [[package]]
@@ -2030,7 +2015,6 @@ dependencies = [
  "argon2",
  "async-trait",
  "blake3",
- "chrono",
  "notify",
  "notify-debouncer-mini",
  "oxarr-migration",
@@ -2043,6 +2027,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "time",
  "tokio",
  "tracing",
  "uuid",
@@ -2062,7 +2047,6 @@ dependencies = [
 name = "oxarr-parser"
 version = "0.1.0"
 dependencies = [
- "parse-torrent-title",
  "serde",
 ]
 
@@ -2085,7 +2069,6 @@ dependencies = [
  "axum",
  "axum-login",
  "bytesize",
- "chrono",
  "maud",
  "oxarr-core",
  "oxarr-types",
@@ -2105,10 +2088,10 @@ dependencies = [
 name = "oxarr-types"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "serde",
  "serde_json",
  "strum",
+ "time",
  "uuid",
 ]
 
@@ -2139,21 +2122,6 @@ dependencies = [
  "redox_syscall",
  "smallvec",
  "windows-link 0.2.1",
-]
-
-[[package]]
-name = "parse-torrent-title"
-version = "2.0.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ecce54bb29742db864579bd93d10200459f9db21e6c1e34306fd6cd23dc03044"
-dependencies = [
- "aho-corasick",
- "chrono",
- "fastjs-regex",
- "indexmap",
- "regex-syntax",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -2458,15 +2426,6 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
-
-[[package]]
-name = "regress"
-version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32eef8b209c3c1c15dbad02c1f30f9539f00dc7253e0cbcdaae442a50a09d7c1"
-dependencies = [
- "memchr",
-]
 
 [[package]]
 name = "reqwest"

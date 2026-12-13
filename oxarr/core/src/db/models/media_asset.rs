@@ -15,7 +15,7 @@ pub struct Model {
     pub quality_score: Option<i32>,
     pub matched_classifier_ids_json: UuidList,
     pub media_info_json: Option<DbMediaInfo>,
-    pub imported_at: DateTimeUtc,
+    pub imported_at: TimeDateTimeWithTimeZone,
     #[sea_orm(has_many, via = "entity_asset")]
     pub entities: HasMany<super::entity::Entity>,
 }

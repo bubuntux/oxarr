@@ -1,12 +1,12 @@
 use std::collections::HashSet;
 
 use anyhow::{Context, Result};
-use chrono::{DateTime, Utc};
 use oxarr_types::{Library, User};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder,
     QuerySelect, QueryTrait, Set, TransactionTrait,
 };
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::libraries;
@@ -53,7 +53,7 @@ impl Database {
         username: &str,
         password_hash: &str,
         is_admin: bool,
-        now: DateTime<Utc>,
+        now: OffsetDateTime,
     ) -> Result<User> {
         let active = user::ActiveModel {
             id: Set(id),
@@ -79,7 +79,7 @@ impl Database {
         id: Uuid,
         username: &str,
         password_hash: &str,
-        now: DateTime<Utc>,
+        now: OffsetDateTime,
     ) -> Result<Option<User>> {
         let tx = self.conn.begin().await?;
         let existing_count = user::Entity::find()
@@ -156,7 +156,7 @@ impl Database {
         &self,
         id: Uuid,
         password_hash: &str,
-        updated_at: DateTime<Utc>,
+        updated_at: OffsetDateTime,
     ) -> Result<bool> {
         let Some(existing) = user::Entity::find_by_id(id)
             .one(&self.conn)

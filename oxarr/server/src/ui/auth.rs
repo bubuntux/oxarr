@@ -112,7 +112,7 @@ pub fn account_page(current_user: &User, notice: Option<&str>, error: Option<&st
                         }
                     }
                     span style="color: var(--text-secondary);" { "Created" }
-                    span { (current_user.created_at.format("%Y-%m-%d").to_string()) }
+                    span { (super::format_date(current_user.created_at)) }
                 }
             }
 

@@ -10,8 +10,8 @@ pub struct Model {
     pub username: String,
     pub password_hash: String,
     pub is_admin: bool,
-    pub created_at: DateTimeUtc,
-    pub updated_at: DateTimeUtc,
+    pub created_at: TimeDateTimeWithTimeZone,
+    pub updated_at: TimeDateTimeWithTimeZone,
     #[sea_orm(has_many, via = "user_library")]
     pub libraries: HasMany<super::library::Entity>,
 }

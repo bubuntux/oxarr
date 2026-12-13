@@ -6,6 +6,10 @@ all-features = false
 no-default-features = false
 
 [advisories]
+# Security vulnerabilities always fail CI globally; fail unmaintained advisories
+# on direct workspace dependencies (sea-orm-migration 2.0 still enables sea-orm's
+# default with-chrono feature transitively upstream).
+unmaintained = "workspace"
 ignore = []
 
 [licenses]

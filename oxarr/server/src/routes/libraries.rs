@@ -1,7 +1,6 @@
 use axum::extract::{Form, Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
-use chrono::Utc;
 use maud::Markup;
 use oxarr_core::new_id;
 use oxarr_types::{
@@ -9,6 +8,7 @@ use oxarr_types::{
     ProviderMediaMetadata, Series, SeriesDetails, User,
 };
 use serde::Deserialize;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::NoticeQueryParams;
@@ -90,7 +90,7 @@ pub(crate) async fn create_library(
         }
     };
 
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let lib = Library {
         id: new_id(),
         name,
@@ -141,7 +141,7 @@ pub(crate) async fn update_library(
     existing.name = name;
     existing.root_path = root_path;
     existing.kind = kind;
-    existing.updated_at = Utc::now();
+    existing.updated_at = OffsetDateTime::now_utc();
 
     if let Err(err) = state.db.update_library(&existing).await {
         tracing::warn!(library_id = %id, error = %err, "failed to update library");
@@ -306,7 +306,7 @@ pub(crate) async fn scan_library(
                 }
             };
 
-            let now = Utc::now();
+            let now = OffsetDateTime::now_utc();
             let make_entry = |title, external_ids, metadata| CatalogEntry {
                 id: entity_id,
                 library_id: Some(id),
@@ -374,7 +374,7 @@ pub(crate) async fn scan_library(
                 matched_classifier_ids: Vec::new(),
                 quality_score: None,
                 media_info: scanned.probe.map(MediaInfo::from),
-                imported_at: Utc::now(),
+                imported_at: OffsetDateTime::now_utc(),
             };
             if let Err(err) = db.insert_media_asset(&asset).await {
                 tracing::warn!(
