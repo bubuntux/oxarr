@@ -46,7 +46,11 @@ mod tests {
 
     #[test]
     fn entity_kind_json_round_trip() {
-        for kind in [EntityKind::Movie, EntityKind::Collection, EntityKind::Series] {
+        for kind in [
+            EntityKind::Movie,
+            EntityKind::Collection,
+            EntityKind::Series,
+        ] {
             let encoded = serde_json::to_string(&kind).expect("serialize entity kind");
             let decoded: EntityKind =
                 serde_json::from_str(&encoded).expect("deserialize entity kind");

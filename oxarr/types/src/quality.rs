@@ -69,7 +69,10 @@ pub enum ClassifierCondition {
         max: Option<i64>,
     },
     /// Text match against a media or release text field.
-    Text { field: TextField, matcher: TextMatch },
+    Text {
+        field: TextField,
+        matcher: TextMatch,
+    },
 }
 
 /// A single condition paired with an optional negation flag.

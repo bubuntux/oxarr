@@ -97,12 +97,9 @@ impl MigrationTrait for Migration {
                     .col(ColumnDef::new(Entities::Id).uuid().not_null().primary_key())
                     .col(ColumnDef::new(Entities::LibraryId).uuid())
                     .col(
-                        ColumnDef::new(Entities::Kind)
-                            .string()
-                            .not_null()
-                            .check(
-                                Expr::col(Entities::Kind).is_in(["movie", "collection", "series"]),
-                            ),
+                        ColumnDef::new(Entities::Kind).string().not_null().check(
+                            Expr::col(Entities::Kind).is_in(["movie", "collection", "series"]),
+                        ),
                     )
                     .col(ColumnDef::new(Entities::Title).string().not_null())
                     .col(ColumnDef::new(Entities::OriginalTitle).string())
@@ -186,10 +183,11 @@ impl MigrationTrait for Migration {
                         ColumnDef::new(EntityExternalIds::EntityKind)
                             .string()
                             .not_null()
-                            .check(
-                                Expr::col(EntityExternalIds::EntityKind)
-                                    .is_in(["movie", "collection", "series"]),
-                            ),
+                            .check(Expr::col(EntityExternalIds::EntityKind).is_in([
+                                "movie",
+                                "collection",
+                                "series",
+                            ])),
                     )
                     .col(
                         ColumnDef::new(EntityExternalIds::ExternalId)
@@ -214,10 +212,7 @@ impl MigrationTrait for Migration {
                         ForeignKey::create()
                             .from(
                                 EntityExternalIds::Table,
-                                (
-                                    EntityExternalIds::EntityId,
-                                    EntityExternalIds::EntityKind,
-                                ),
+                                (EntityExternalIds::EntityId, EntityExternalIds::EntityKind),
                             )
                             .to(Entities::Table, (Entities::Id, Entities::Kind))
                             .on_delete(ForeignKeyAction::Cascade),
@@ -450,11 +445,29 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Users::Table)
                     .col(ColumnDef::new(Users::Id).uuid().not_null().primary_key())
-                    .col(ColumnDef::new(Users::Username).string().not_null().unique_key())
+                    .col(
+                        ColumnDef::new(Users::Username)
+                            .string()
+                            .not_null()
+                            .unique_key(),
+                    )
                     .col(ColumnDef::new(Users::PasswordHash).string().not_null())
-                    .col(ColumnDef::new(Users::IsAdmin).boolean().not_null().default(false))
-                    .col(ColumnDef::new(Users::CreatedAt).timestamp_with_time_zone().not_null())
-                    .col(ColumnDef::new(Users::UpdatedAt).timestamp_with_time_zone().not_null())
+                    .col(
+                        ColumnDef::new(Users::IsAdmin)
+                            .boolean()
+                            .not_null()
+                            .default(false),
+                    )
+                    .col(
+                        ColumnDef::new(Users::CreatedAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Users::UpdatedAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await?;

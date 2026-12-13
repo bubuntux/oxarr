@@ -103,14 +103,19 @@ impl TvMazeProvider {
         let year = show.premiered.as_deref().and_then(|p| {
             NaiveDate::parse_from_str(p, "%Y-%m-%d")
                 .ok()
-                .map(|d| d.format("%Y").to_string().parse::<u16>().ok())
-                .flatten()
+                .and_then(|d| d.format("%Y").to_string().parse::<u16>().ok())
         });
 
         let overview = show.summary.map(|s| strip_html_tags(&s));
-        let poster_url = show.image.as_ref().and_then(|img| img.original.clone().or_else(|| img.medium.clone()));
+        let poster_url = show
+            .image
+            .as_ref()
+            .and_then(|img| img.original.clone().or_else(|| img.medium.clone()));
         let backdrop_url = show.image.and_then(|img| img.original);
-        let network = show.network.map(|n| n.name).or_else(|| show.web_channel.map(|w| w.name));
+        let network = show
+            .network
+            .map(|n| n.name)
+            .or_else(|| show.web_channel.map(|w| w.name));
 
         SeriesMetadata {
             provider_id: format!("tvmaze:{}", show.id),
@@ -174,9 +179,10 @@ impl MetadataProvider for TvMazeProvider {
             .into_iter()
             .map(|item| {
                 let show = item.show;
-                let year = show.premiered.as_deref().and_then(|p| {
-                    p.split('-').next().and_then(|y| y.parse::<u16>().ok())
-                });
+                let year = show
+                    .premiered
+                    .as_deref()
+                    .and_then(|p| p.split('-').next().and_then(|y| y.parse::<u16>().ok()));
                 let overview = show.summary.map(|s| strip_html_tags(&s));
                 let poster_url = show.image.and_then(|img| img.medium.or(img.original));
 
@@ -211,12 +217,10 @@ impl MetadataProvider for TvMazeProvider {
             anyhow::bail!("unsupported TVMaze identifier format: {}", external_id);
         };
 
-        let resp = self
-            .client
-            .get(&url)
-            .send()
-            .await
-            .with_context(|| format!("failed to fetch TVMaze show details for {}", external_id))?;
+        let resp =
+            self.client.get(&url).send().await.with_context(|| {
+                format!("failed to fetch TVMaze show details for {}", external_id)
+            })?;
 
         if !resp.status().is_success() {
             anyhow::bail!("TVMaze show not found for {}", external_id);
@@ -235,7 +239,10 @@ mod tests {
     #[test]
     fn strips_html_tags_from_summary() {
         let raw = "<p><b>Breaking Bad</b> is a show about chemistry.</p>";
-        assert_eq!(strip_html_tags(raw), "Breaking Bad is a show about chemistry.");
+        assert_eq!(
+            strip_html_tags(raw),
+            "Breaking Bad is a show about chemistry."
+        );
     }
 
     #[test]
@@ -267,9 +274,18 @@ mod tests {
         assert_eq!(meta.details.status.as_deref(), Some("Ended"));
         assert_eq!(meta.details.network.as_deref(), Some("AMC"));
         assert_eq!(meta.metadata.genres, vec!["Drama", "Crime"]);
-        assert_eq!(meta.external_ids.get("tvmaze").map(String::as_str), Some("139"));
-        assert_eq!(meta.external_ids.get("imdb").map(String::as_str), Some("tt0903747"));
-        assert_eq!(meta.external_ids.get("thetvdb").map(String::as_str), Some("81189"));
+        assert_eq!(
+            meta.external_ids.get("tvmaze").map(String::as_str),
+            Some("139")
+        );
+        assert_eq!(
+            meta.external_ids.get("imdb").map(String::as_str),
+            Some("tt0903747")
+        );
+        assert_eq!(
+            meta.external_ids.get("thetvdb").map(String::as_str),
+            Some("81189")
+        );
         assert_eq!(
             meta.metadata.overview.as_deref(),
             Some("A high school chemistry teacher turns to crime.")

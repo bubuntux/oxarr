@@ -235,23 +235,25 @@ mod tests {
                 external_ids.insert("imdb".to_owned(), "tt0133093".to_owned());
             }
 
-            Ok(ProviderMediaMetadata::Movie(Box::new(oxarr_types::MovieMetadata {
-                provider_id: format!("{}:{}", self.id, external_id),
-                external_ids,
-                title: "The Matrix".to_owned(),
-                metadata: EntityMetadata {
-                    overview: Some(format!("Overview from {}", self.id)),
-                    poster_url: Some(format!("https://example.com/{}.jpg", self.id)),
-                    backdrop_url: None,
-                    genres: vec![format!("{}-Genre", self.id)],
+            Ok(ProviderMediaMetadata::Movie(Box::new(
+                oxarr_types::MovieMetadata {
+                    provider_id: format!("{}:{}", self.id, external_id),
+                    external_ids,
+                    title: "The Matrix".to_owned(),
+                    metadata: EntityMetadata {
+                        overview: Some(format!("Overview from {}", self.id)),
+                        poster_url: Some(format!("https://example.com/{}.jpg", self.id)),
+                        backdrop_url: None,
+                        genres: vec![format!("{}-Genre", self.id)],
+                    },
+                    details: oxarr_types::MovieDetails {
+                        year: Some(1999),
+                        runtime_minutes: Some(136),
+                        ..Default::default()
+                    },
+                    collection: None,
                 },
-                details: oxarr_types::MovieDetails {
-                    year: Some(1999),
-                    runtime_minutes: Some(136),
-                    ..Default::default()
-                },
-                collection: None,
-            })))
+            )))
         }
     }
 
@@ -271,8 +273,14 @@ mod tests {
             .expect("found metadata");
 
         assert_eq!(result.title(), "The Matrix");
-        assert_eq!(result.external_ids().get("tmdb").map(String::as_str), Some("603"));
-        assert_eq!(result.external_ids().get("imdb").map(String::as_str), Some("tt0133093"));
+        assert_eq!(
+            result.external_ids().get("tmdb").map(String::as_str),
+            Some("603")
+        );
+        assert_eq!(
+            result.external_ids().get("imdb").map(String::as_str),
+            Some("tt0133093")
+        );
         // Genres merged from primary and secondary
         assert!(result.genres().contains(&"tmdb-Genre".to_owned()));
     }

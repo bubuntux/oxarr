@@ -171,7 +171,11 @@ pub(crate) async fn delete_library(
         Ok(false) => (StatusCode::NOT_FOUND, "Library not found").into_response(),
         Err(err) => {
             tracing::error!(library_id = %id, error = %err, "failed to delete library");
-            (StatusCode::INTERNAL_SERVER_ERROR, "Failed to delete library").into_response()
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to delete library",
+            )
+                .into_response()
         }
     }
 }

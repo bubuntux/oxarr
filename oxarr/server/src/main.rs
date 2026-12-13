@@ -355,7 +355,10 @@ mod tests {
 
         let login_resp = send(&app, get_req("/login", None)).await;
         assert_eq!(login_resp.status(), StatusCode::SEE_OTHER);
-        assert_eq!(login_resp.headers().get(header::LOCATION).unwrap(), "/setup");
+        assert_eq!(
+            login_resp.headers().get(header::LOCATION).unwrap(),
+            "/setup"
+        );
 
         // Short password rejected with 400
         let short_resp = send(
@@ -441,7 +444,10 @@ mod tests {
         // Logout clears cookie and flushes session from SeaORM store
         let logout_resp = send(&app, post_form("/logout", "", Some(&admin_cookie))).await;
         assert_eq!(logout_resp.status(), StatusCode::SEE_OTHER);
-        assert_eq!(logout_resp.headers().get(header::LOCATION).unwrap(), "/login");
+        assert_eq!(
+            logout_resp.headers().get(header::LOCATION).unwrap(),
+            "/login"
+        );
         let cleared = logout_resp
             .headers()
             .get(header::SET_COOKIE)
@@ -549,7 +555,10 @@ mod tests {
             &app,
             post_form(
                 &format!("/settings/users/{}/libraries", alice.id),
-                &format!("library_ids={}&library_ids={}", movies_lib.id, private_lib.id),
+                &format!(
+                    "library_ids={}&library_ids={}",
+                    movies_lib.id, private_lib.id
+                ),
                 Some(&admin_cookie),
             ),
         )
@@ -589,7 +598,10 @@ mod tests {
         // Alice can view granted library, denied on ungranted library
         let allowed_view = send(
             &app,
-            get_req(&format!("/libraries/{}", movies_lib.id), Some(&alice_cookie)),
+            get_req(
+                &format!("/libraries/{}", movies_lib.id),
+                Some(&alice_cookie),
+            ),
         )
         .await;
         assert_eq!(allowed_view.status(), StatusCode::OK);

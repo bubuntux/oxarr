@@ -397,8 +397,7 @@ mod tests {
         let mut collection_603 = Collection {
             entry: sample_entry(new_id(), "Collection 603", now),
         };
-        collection_603.entry.external_ids =
-            BTreeMap::from([("tmdb".to_owned(), "603".to_owned())]);
+        collection_603.entry.external_ids = BTreeMap::from([("tmdb".to_owned(), "603".to_owned())]);
         db.insert_entity(&CatalogItem::from(collection_603))
             .await
             .expect("collection tmdb:603 coexists with movie tmdb:603");
@@ -459,23 +458,50 @@ mod tests {
         db.insert_library(&lib_kids).await.unwrap();
 
         // Admin has universal access
-        assert!(db.user_can_access_library(admin.id, lib_movies.id).await.unwrap());
-        assert!(db.user_can_access_library(admin.id, lib_kids.id).await.unwrap());
+        assert!(db
+            .user_can_access_library(admin.id, lib_movies.id)
+            .await
+            .unwrap());
+        assert!(db
+            .user_can_access_library(admin.id, lib_kids.id)
+            .await
+            .unwrap());
 
         // Regular user has no access by default
-        assert!(!db.user_can_access_library(user.id, lib_movies.id).await.unwrap());
-        assert!(!db.user_can_access_library(user.id, lib_kids.id).await.unwrap());
+        assert!(!db
+            .user_can_access_library(user.id, lib_movies.id)
+            .await
+            .unwrap());
+        assert!(!db
+            .user_can_access_library(user.id, lib_kids.id)
+            .await
+            .unwrap());
 
         // Grant access to Kids only
         db.grant_library_access(user.id, lib_kids.id).await.unwrap();
-        assert!(!db.user_can_access_library(user.id, lib_movies.id).await.unwrap());
-        assert!(db.user_can_access_library(user.id, lib_kids.id).await.unwrap());
+        assert!(!db
+            .user_can_access_library(user.id, lib_movies.id)
+            .await
+            .unwrap());
+        assert!(db
+            .user_can_access_library(user.id, lib_kids.id)
+            .await
+            .unwrap());
 
-        assert_eq!(db.list_user_libraries(user.id).await.unwrap(), vec![lib_kids.id]);
+        assert_eq!(
+            db.list_user_libraries(user.id).await.unwrap(),
+            vec![lib_kids.id]
+        );
 
         // Revoke access
-        assert!(db.revoke_library_access(user.id, lib_kids.id).await.unwrap());
-        assert!(!db.user_can_access_library(user.id, lib_kids.id).await.unwrap());
+        assert!(db
+            .revoke_library_access(user.id, lib_kids.id)
+            .await
+            .unwrap());
+        assert!(!db
+            .user_can_access_library(user.id, lib_kids.id)
+            .await
+            .unwrap());
     }
 
     #[tokio::test]
@@ -538,7 +564,10 @@ mod tests {
         db.insert_session("sess-expired", r#"{"old":true}"#, now_unix - 10)
             .await
             .unwrap();
-        assert_eq!(db.get_session("sess-expired", now_unix).await.unwrap(), None);
+        assert_eq!(
+            db.get_session("sess-expired", now_unix).await.unwrap(),
+            None
+        );
 
         let pruned = db.delete_expired_sessions(now_unix).await.unwrap();
         assert_eq!(pruned, 1);
@@ -600,22 +629,36 @@ mod tests {
         db.insert_library(&lib_b).await.unwrap();
 
         assert_eq!(db.list_accessible_libraries(&admin).await.unwrap().len(), 2);
-        assert!(db.list_accessible_libraries(&alice).await.unwrap().is_empty());
+        assert!(db
+            .list_accessible_libraries(&alice)
+            .await
+            .unwrap()
+            .is_empty());
 
         db.set_user_libraries(alice.id, &[lib_b.id, lib_b.id])
             .await
             .unwrap();
         let alice_libs = db.list_accessible_libraries(&alice).await.unwrap();
-        assert_eq!(alice_libs.iter().map(|l| l.id).collect::<Vec<_>>(), vec![lib_b.id]);
+        assert_eq!(
+            alice_libs.iter().map(|l| l.id).collect::<Vec<_>>(),
+            vec![lib_b.id]
+        );
 
         // Replacing with lib_a removes lib_b
         db.set_user_libraries(alice.id, &[lib_a.id]).await.unwrap();
         let alice_libs = db.list_accessible_libraries(&alice).await.unwrap();
-        assert_eq!(alice_libs.iter().map(|l| l.id).collect::<Vec<_>>(), vec![lib_a.id]);
+        assert_eq!(
+            alice_libs.iter().map(|l| l.id).collect::<Vec<_>>(),
+            vec![lib_a.id]
+        );
 
         // Clearing all access
         db.set_user_libraries(alice.id, &[]).await.unwrap();
-        assert!(db.list_accessible_libraries(&alice).await.unwrap().is_empty());
+        assert!(db
+            .list_accessible_libraries(&alice)
+            .await
+            .unwrap()
+            .is_empty());
     }
 
     #[tokio::test]

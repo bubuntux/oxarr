@@ -23,7 +23,10 @@ impl fmt::Display for ProbeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::BinaryNotFound { binary, source } => {
-                write!(f, "ffprobe binary '{binary}' not found or cannot execute: {source}")
+                write!(
+                    f,
+                    "ffprobe binary '{binary}' not found or cannot execute: {source}"
+                )
             }
             Self::Timeout { duration } => {
                 write!(f, "ffprobe execution timed out after {duration:?}")

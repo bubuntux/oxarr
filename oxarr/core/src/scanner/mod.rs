@@ -129,15 +129,14 @@ impl LibraryScanner {
         let semaphore = Arc::new(Semaphore::new(self.concurrency_limit));
 
         tokio::spawn(async move {
-            let files = match tokio::task::spawn_blocking(move || discover_media_files(&root_dir))
-                .await
-            {
-                Ok(files) => files,
-                Err(err) => {
-                    tracing::error!(error = %err, "media directory discovery task failed");
-                    return;
-                }
-            };
+            let files =
+                match tokio::task::spawn_blocking(move || discover_media_files(&root_dir)).await {
+                    Ok(files) => files,
+                    Err(err) => {
+                        tracing::error!(error = %err, "media directory discovery task failed");
+                        return;
+                    }
+                };
 
             for file_path in files {
                 let permit = match semaphore.clone().acquire_owned().await {
@@ -178,15 +177,19 @@ mod tests {
 
     #[tokio::test]
     async fn computes_blake3_checksum() {
-        use tempfile::NamedTempFile;
         use std::io::Write;
+        use tempfile::NamedTempFile;
 
         let mut file = NamedTempFile::new().expect("temp file");
-        file.write_all(b"oxarr media test content").expect("write test content");
+        file.write_all(b"oxarr media test content")
+            .expect("write test content");
         file.flush().expect("flush");
 
         let hash = compute_blake3(file.path()).await.expect("hash computed");
         assert_eq!(hash.len(), 64); // 256-bit hex
-        assert_eq!(hash, blake3::hash(b"oxarr media test content").to_hex().as_str());
+        assert_eq!(
+            hash,
+            blake3::hash(b"oxarr media test content").to_hex().as_str()
+        );
     }
 }

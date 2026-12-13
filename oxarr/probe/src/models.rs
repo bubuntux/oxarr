@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FfprobeOutput {
@@ -115,11 +115,7 @@ impl Stream {
         self.avg_frame_rate
             .as_deref()
             .and_then(parse_ratio_or_float)
-            .or_else(|| {
-                self.r_frame_rate
-                    .as_deref()
-                    .and_then(parse_ratio_or_float)
-            })
+            .or_else(|| self.r_frame_rate.as_deref().and_then(parse_ratio_or_float))
     }
 
     pub fn duration_seconds(&self) -> Option<f64> {
@@ -131,7 +127,9 @@ impl Stream {
     }
 
     pub fn sample_rate_hz(&self) -> Option<u32> {
-        self.sample_rate.as_deref().and_then(|s| s.parse::<u32>().ok())
+        self.sample_rate
+            .as_deref()
+            .and_then(|s| s.parse::<u32>().ok())
     }
 
     pub fn language(&self) -> Option<&str> {
@@ -315,11 +313,7 @@ impl From<&FfprobeOutput> for oxarr_types::MediaInfo {
                     .as_deref()
                     .and_then(|s| s.parse::<f64>().ok())
                     .and_then(seconds_to_ms)?;
-                let title = c
-                    .tags
-                    .get("title")
-                    .or_else(|| c.tags.get("TITLE"))
-                    .cloned();
+                let title = c.tags.get("title").or_else(|| c.tags.get("TITLE")).cloned();
                 Some(oxarr_types::MediaChapter {
                     start_ms,
                     end_ms,

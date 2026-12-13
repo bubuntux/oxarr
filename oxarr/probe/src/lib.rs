@@ -3,20 +3,16 @@ pub mod models;
 pub mod runner;
 
 pub use error::ProbeError;
-pub use models::{
-    Chapter, FfprobeOutput, Format, Stream, StreamDisposition, StreamType,
-};
-pub use runner::{
-    parse, parse_str, probe_sync, probe_sync_with_config, FfprobeConfig,
-};
+pub use models::{Chapter, FfprobeOutput, Format, Stream, StreamDisposition, StreamType};
+pub use runner::{parse, parse_str, probe_sync, probe_sync_with_config, FfprobeConfig};
 
 #[cfg(feature = "tokio")]
 pub use runner::{probe, probe_with_config};
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
     use super::*;
+    use std::collections::HashMap;
 
     const SAMPLE_JSON: &str = r#"{
         "streams": [
@@ -142,7 +138,10 @@ mod tests {
         assert_eq!(format.duration_seconds(), Some(7200.0));
         assert_eq!(format.size_bytes(), Some(22500000000));
 
-        assert_eq!(output.chapters[0].tags.get("title").map(|s| s.as_str()), Some("Prologue"));
+        assert_eq!(
+            output.chapters[0].tags.get("title").map(|s| s.as_str()),
+            Some("Prologue")
+        );
     }
 
     #[test]

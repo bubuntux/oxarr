@@ -8,7 +8,17 @@ use crate::media::{CatalogEntry, Collection, EntityMetadata, Movie, Series};
 
 /// Discriminant identifying the media kind of a catalog entity.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, AsRefStr,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    AsRefStr,
     EnumString,
 )]
 #[serde(rename_all = "snake_case")]
@@ -101,10 +111,10 @@ impl CatalogItem {
         }
     }
 
-    pub fn into_movie(self) -> Result<Movie, Self> {
+    pub fn into_movie(self) -> Result<Movie, Box<Self>> {
         match self {
             Self::Movie(m) => Ok(m),
-            other => Err(other),
+            other => Err(Box::new(other)),
         }
     }
 
@@ -115,10 +125,10 @@ impl CatalogItem {
         }
     }
 
-    pub fn into_collection(self) -> Result<Collection, Self> {
+    pub fn into_collection(self) -> Result<Collection, Box<Self>> {
         match self {
             Self::Collection(c) => Ok(c),
-            other => Err(other),
+            other => Err(Box::new(other)),
         }
     }
 
@@ -129,10 +139,10 @@ impl CatalogItem {
         }
     }
 
-    pub fn into_series(self) -> Result<Series, Self> {
+    pub fn into_series(self) -> Result<Series, Box<Self>> {
         match self {
             Self::Series(s) => Ok(s),
-            other => Err(other),
+            other => Err(Box::new(other)),
         }
     }
 }

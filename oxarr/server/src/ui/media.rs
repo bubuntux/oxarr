@@ -60,7 +60,11 @@ pub fn media_cards(entities: &[CatalogItem]) -> Markup {
     }
 }
 
-pub fn library_media_page(library: &Library, entities: &[CatalogItem], current_user: &User) -> Markup {
+pub fn library_media_page(
+    library: &Library,
+    entities: &[CatalogItem],
+    current_user: &User,
+) -> Markup {
     let content = html! {
         div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;" {
             div {
@@ -107,7 +111,11 @@ pub fn library_media_page(library: &Library, entities: &[CatalogItem], current_u
     base_layout(&library.name, "libraries", current_user, content)
 }
 
-pub fn media_detail_page(entity: &CatalogItem, assets: &[MediaAsset], current_user: &User) -> Markup {
+pub fn media_detail_page(
+    entity: &CatalogItem,
+    assets: &[MediaAsset],
+    current_user: &User,
+) -> Markup {
     let (year_display, runtime_display) = match entity {
         CatalogItem::Movie(m) => (
             m.details.year.map(|y| y.to_string()).unwrap_or_default(),

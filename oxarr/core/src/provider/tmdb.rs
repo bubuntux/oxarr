@@ -181,7 +181,10 @@ impl MetadataProvider for TmdbProvider {
         let mut req = self
             .client
             .get(format!("{}/search/movie", self.base_url))
-            .query(&[("api_key", api_key.as_str()), ("query", query.query.as_str())]);
+            .query(&[
+                ("api_key", api_key.as_str()),
+                ("query", query.query.as_str()),
+            ]);
 
         if let Some(year) = query.year {
             let year_str = year.to_string();
@@ -202,7 +205,10 @@ impl MetadataProvider for TmdbProvider {
             return Ok(Vec::new());
         }
 
-        let search_res: TmdbMovieSearchResponse = resp.json().await.unwrap_or(TmdbMovieSearchResponse { results: Vec::new() });
+        let search_res: TmdbMovieSearchResponse =
+            resp.json().await.unwrap_or(TmdbMovieSearchResponse {
+                results: Vec::new(),
+            });
         let results = search_res
             .results
             .into_iter()
@@ -245,7 +251,10 @@ impl MetadataProvider for TmdbProvider {
         let resp = self
             .client
             .get(&url)
-            .query(&[("api_key", api_key.as_str()), ("append_to_response", "external_ids")])
+            .query(&[
+                ("api_key", api_key.as_str()),
+                ("append_to_response", "external_ids"),
+            ])
             .send()
             .await
             .with_context(|| format!("failed to fetch TMDB movie details for {id}"))?;
@@ -295,8 +304,14 @@ mod tests {
         assert_eq!(meta.details.year, Some(1999));
         assert_eq!(meta.details.runtime_minutes, Some(136));
         assert_eq!(meta.metadata.genres, vec!["Action", "Science Fiction"]);
-        assert_eq!(meta.external_ids.get("tmdb").map(String::as_str), Some("603"));
-        assert_eq!(meta.external_ids.get("imdb").map(String::as_str), Some("tt0133093"));
+        assert_eq!(
+            meta.external_ids.get("tmdb").map(String::as_str),
+            Some("603")
+        );
+        assert_eq!(
+            meta.external_ids.get("imdb").map(String::as_str),
+            Some("tt0133093")
+        );
         assert!(meta
             .metadata
             .poster_url

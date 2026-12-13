@@ -132,7 +132,11 @@ pub async fn probe_with_config(
                 ProbeError::Io(err)
             }
         })?,
-        Err(_) => return Err(ProbeError::Timeout { duration: config.timeout }),
+        Err(_) => {
+            return Err(ProbeError::Timeout {
+                duration: config.timeout,
+            })
+        }
     };
 
     if !output.status.success() {

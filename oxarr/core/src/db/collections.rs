@@ -79,8 +79,12 @@ impl Database {
             .await?
             .into_iter()
             .map(|item| {
-                item.into_movie()
-                    .map_err(|other| anyhow!("non-movie entity {} in collection {collection_id}", other.id()))
+                item.into_movie().map_err(|other| {
+                    anyhow!(
+                        "non-movie entity {} in collection {collection_id}",
+                        other.id()
+                    )
+                })
             })
             .collect::<Result<_>>()?;
 
@@ -102,7 +106,10 @@ impl Database {
             .into_iter()
             .map(|item| {
                 item.into_collection().map_err(|other| {
-                    anyhow!("non-collection entity {} linked to movie {movie_id}", other.id())
+                    anyhow!(
+                        "non-collection entity {} linked to movie {movie_id}",
+                        other.id()
+                    )
                 })
             })
             .collect()
