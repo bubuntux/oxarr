@@ -5,6 +5,15 @@ use crate::error::ProbeError;
 use crate::models::FfprobeOutput;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+const FFPROBE_ARGS: &[&str] = &[
+    "-v",
+    "error",
+    "-print_format",
+    "json",
+    "-show_format",
+    "-show_streams",
+    "-show_chapters",
+];
 
 #[derive(Debug, Clone)]
 pub struct FfprobeConfig {
@@ -57,15 +66,7 @@ pub fn probe_sync_with_config(
     let path = path.as_ref();
 
     let mut cmd = std::process::Command::new(&config.binary_path);
-    cmd.args([
-        "-v",
-        "quiet",
-        "-print_format",
-        "json",
-        "-show_format",
-        "-show_streams",
-        "-show_chapters",
-    ]);
+    cmd.args(FFPROBE_ARGS);
 
     for arg in &config.extra_args {
         cmd.arg(arg);
@@ -110,15 +111,8 @@ pub async fn probe_with_config(
     let path = path.as_ref();
 
     let mut cmd = tokio::process::Command::new(&config.binary_path);
-    cmd.args([
-        "-v",
-        "quiet",
-        "-print_format",
-        "json",
-        "-show_format",
-        "-show_streams",
-        "-show_chapters",
-    ]);
+    cmd.kill_on_drop(true);
+    cmd.args(FFPROBE_ARGS);
 
     for arg in &config.extra_args {
         cmd.arg(arg);
