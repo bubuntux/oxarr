@@ -79,6 +79,7 @@ impl TmdbProvider {
         Self {
             client: Client::builder()
                 .user_agent("oxarr/0.1 (+https://github.com/bubuntux/oxarr)")
+                .timeout(std::time::Duration::from_secs(15))
                 .build()
                 .unwrap_or_default(),
             api_key,

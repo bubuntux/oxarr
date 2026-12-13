@@ -60,12 +60,9 @@ impl MetadataAggregator {
             }
         }
 
-        // Deduplicate results by title + year
+        // Deduplicate results by (lowercased title, year, entity_kind)
         let mut seen = std::collections::HashSet::new();
-        results.retain(|r| {
-            let key = format!("{}:{}:{:?}", r.title.to_lowercase(), r.year.unwrap_or(0), r.entity_kind);
-            seen.insert(key)
-        });
+        results.retain(|r| seen.insert((r.title.to_lowercase(), r.year, r.entity_kind)));
 
         Ok(results)
     }
@@ -77,6 +74,7 @@ impl MetadataAggregator {
         external_ids: &BTreeMap<String, String>,
     ) -> Result<Option<ProviderMediaMetadata>> {
         let mut primary_meta: Option<ProviderMediaMetadata> = None;
+        let mut primary_provider_id: Option<String> = None;
 
         // Step 1: Find primary metadata using an ID directly recognized by a provider
         for provider in &self.providers {
@@ -87,6 +85,7 @@ impl MetadataAggregator {
             if let Some(id_val) = external_ids.get(provider.id()) {
                 if let Ok(meta) = provider.fetch_details(kind, id_val).await {
                     primary_meta = Some(meta);
+                    primary_provider_id = Some(provider.id().to_owned());
                     break;
                 }
             }
@@ -101,6 +100,7 @@ impl MetadataAggregator {
                     }
                     if let Ok(meta) = provider.fetch_details(kind, imdb_id).await {
                         primary_meta = Some(meta);
+                        primary_provider_id = Some(provider.id().to_owned());
                         break;
                     }
                 }
@@ -114,6 +114,9 @@ impl MetadataAggregator {
         // Step 2: Cross-enrich with secondary providers using all discovered external IDs
         let current_ids = result.external_ids().clone();
         for provider in &self.providers {
+            if primary_provider_id.as_deref() == Some(provider.id()) {
+                continue;
+            }
             if !provider.supported_kinds().contains(&kind) {
                 continue;
             }

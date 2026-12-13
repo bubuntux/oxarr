@@ -3,7 +3,7 @@ mod classifiers;
 mod collections;
 mod entities;
 mod libraries;
-pub mod models;
+mod models;
 mod sessions;
 mod users;
 

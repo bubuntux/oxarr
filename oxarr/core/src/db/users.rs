@@ -13,14 +13,19 @@ use super::libraries;
 use super::models::{library, user, user_library};
 use super::Database;
 
-fn user_from_model(model: user::Model) -> User {
-    User {
+fn user_and_hash_from_model(model: user::Model) -> (User, String) {
+    let user = User {
         id: model.id,
         username: model.username,
         is_admin: model.is_admin,
         created_at: model.created_at,
         updated_at: model.updated_at,
-    }
+    };
+    (user, model.password_hash)
+}
+
+fn user_from_model(model: user::Model) -> User {
+    user_and_hash_from_model(model).0
 }
 
 impl Database {
@@ -121,10 +126,7 @@ impl Database {
             .await
             .with_context(|| format!("failed to fetch user {id}"))?;
 
-        Ok(model.map(|m| {
-            let password_hash = m.password_hash.clone();
-            (user_from_model(m), password_hash)
-        }))
+        Ok(model.map(user_and_hash_from_model))
     }
 
     /// Fetches a user by username, returning `(User, password_hash)`.
@@ -135,10 +137,7 @@ impl Database {
             .await
             .with_context(|| format!("failed to find user by username '{username}'"))?;
 
-        Ok(model.map(|m| {
-            let password_hash = m.password_hash.clone();
-            (user_from_model(m), password_hash)
-        }))
+        Ok(model.map(user_and_hash_from_model))
     }
 
     /// Lists all user accounts ordered by username.
