@@ -73,14 +73,14 @@ impl MetadataAggregator {
     /// Resolves metadata from known external IDs and cross-enriches across providers.
     pub async fn fetch_and_aggregate(
         &self,
-        kind: &EntityKind,
+        kind: EntityKind,
         external_ids: &BTreeMap<String, String>,
     ) -> Result<Option<ProviderMediaMetadata>> {
         let mut primary_meta: Option<ProviderMediaMetadata> = None;
 
         // Step 1: Find primary metadata using an ID directly recognized by a provider
         for provider in &self.providers {
-            if !provider.supported_kinds().contains(kind) {
+            if !provider.supported_kinds().contains(&kind) {
                 continue;
             }
 
@@ -96,7 +96,7 @@ impl MetadataAggregator {
         if primary_meta.is_none() {
             if let Some(imdb_id) = external_ids.get("imdb") {
                 for provider in &self.providers {
-                    if !provider.supported_kinds().contains(kind) {
+                    if !provider.supported_kinds().contains(&kind) {
                         continue;
                     }
                     if let Ok(meta) = provider.fetch_details(kind, imdb_id).await {
@@ -114,7 +114,7 @@ impl MetadataAggregator {
         // Step 2: Cross-enrich with secondary providers using all discovered external IDs
         let current_ids = result.external_ids().clone();
         for provider in &self.providers {
-            if !provider.supported_kinds().contains(kind) {
+            if !provider.supported_kinds().contains(&kind) {
                 continue;
             }
 
@@ -156,7 +156,7 @@ impl MetadataAggregator {
             ids.insert(prov.to_owned(), id.to_owned());
         }
 
-        self.fetch_and_aggregate(&kind, &ids).await
+        self.fetch_and_aggregate(kind, &ids).await
     }
 }
 
@@ -223,7 +223,7 @@ mod tests {
 
         async fn fetch_details(
             &self,
-            _kind: &EntityKind,
+            _kind: EntityKind,
             external_id: &str,
         ) -> Result<ProviderMediaMetadata> {
             let mut external_ids = BTreeMap::new();
@@ -262,7 +262,7 @@ mod tests {
         ids.insert("tmdb".to_owned(), "603".to_owned());
 
         let result = aggregator
-            .fetch_and_aggregate(&EntityKind::Movie, &ids)
+            .fetch_and_aggregate(EntityKind::Movie, &ids)
             .await
             .expect("fetch and aggregate")
             .expect("found metadata");

@@ -29,11 +29,11 @@ pub struct ScannedMediaFile {
 pub fn is_media_file(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| {
-            let lower = ext.to_lowercase();
-            MEDIA_EXTENSIONS.contains(&lower.as_str())
+        .is_some_and(|ext| {
+            MEDIA_EXTENSIONS
+                .iter()
+                .any(|known| ext.eq_ignore_ascii_case(known))
         })
-        .unwrap_or(false)
 }
 
 /// Discovers media files under `root_dir` by walking the directory tree.
@@ -124,11 +124,21 @@ impl LibraryScanner {
 
     /// Scans a directory and streams inspected media files over an mpsc channel.
     pub fn scan_directory(&self, root_dir: impl AsRef<Path>) -> mpsc::Receiver<ScannedMediaFile> {
-        let files = discover_media_files(root_dir);
+        let root_dir = root_dir.as_ref().to_path_buf();
         let (tx, rx) = mpsc::channel(self.concurrency_limit * 2);
         let semaphore = Arc::new(Semaphore::new(self.concurrency_limit));
 
         tokio::spawn(async move {
+            let files = match tokio::task::spawn_blocking(move || discover_media_files(&root_dir))
+                .await
+            {
+                Ok(files) => files,
+                Err(err) => {
+                    tracing::error!(error = %err, "media directory discovery task failed");
+                    return;
+                }
+            };
+
             for file_path in files {
                 let permit = match semaphore.clone().acquire_owned().await {
                     Ok(permit) => permit,

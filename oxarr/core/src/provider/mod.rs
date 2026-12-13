@@ -25,7 +25,7 @@ pub trait MetadataProvider: Send + Sync {
     /// Fetches full canonical details for an item given an external identifier.
     async fn fetch_details(
         &self,
-        kind: &EntityKind,
+        kind: EntityKind,
         external_id: &str,
     ) -> Result<ProviderMediaMetadata>;
 }

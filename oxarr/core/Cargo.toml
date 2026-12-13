@@ -13,7 +13,6 @@ anyhow.workspace = true
 argon2 = { version = "0.5", features = ["std"] }
 async-trait.workspace = true
 chrono.workspace = true
-extism = "1.9"
 notify = "6"
 notify-debouncer-mini = "0.4"
 rand_core = { version = "0.6", features = ["getrandom"] }

@@ -160,6 +160,11 @@ impl MetadataProvider for TvMazeProvider {
             .with_context(|| format!("failed to query TVMaze search for '{}'", query.query))?;
 
         if !resp.status().is_success() {
+            tracing::warn!(
+                status = %resp.status(),
+                query = %query.query,
+                "TVMaze show search returned non-success status"
+            );
             return Ok(Vec::new());
         }
 
@@ -190,10 +195,10 @@ impl MetadataProvider for TvMazeProvider {
 
     async fn fetch_details(
         &self,
-        kind: &EntityKind,
+        kind: EntityKind,
         external_id: &str,
     ) -> Result<ProviderMediaMetadata> {
-        if *kind != EntityKind::Series {
+        if kind != EntityKind::Series {
             anyhow::bail!("TVMaze only supports Series entity kind");
         }
 

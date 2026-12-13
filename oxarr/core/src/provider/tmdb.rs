@@ -193,6 +193,11 @@ impl MetadataProvider for TmdbProvider {
             .with_context(|| format!("failed to query TMDB search for '{}'", query.query))?;
 
         if !resp.status().is_success() {
+            tracing::warn!(
+                status = %resp.status(),
+                query = %query.query,
+                "TMDB movie search returned non-success status"
+            );
             return Ok(Vec::new());
         }
 
@@ -223,10 +228,10 @@ impl MetadataProvider for TmdbProvider {
 
     async fn fetch_details(
         &self,
-        kind: &EntityKind,
+        kind: EntityKind,
         external_id: &str,
     ) -> Result<ProviderMediaMetadata> {
-        if *kind != EntityKind::Movie {
+        if kind != EntityKind::Movie {
             anyhow::bail!("TMDB native provider only supports Movie entity kind for fetch_details");
         }
 
