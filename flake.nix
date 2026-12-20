@@ -151,6 +151,7 @@
               pkgs.cargo-watch
               pkgs.ffmpeg-headless
               pkgs.gh
+              pkgs.git-cliff
               pkgs.sea-orm-cli
               pkgs.sqlite
             ]
@@ -163,6 +164,7 @@
               repo_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
               mkdir -p "$repo_root/.oxarr"
               export DATABASE_URL="''${DATABASE_URL:-sqlite://$repo_root/.oxarr/dev.db?mode=rwc}"
+              export GIT_CLIFF_CONFIG="$repo_root/.github/cliff.toml"
 
               if [ -t 1 ]; then
                 echo "🦀 oxarr dev shell ready"
