@@ -27,11 +27,24 @@ jobs:
       - name: Update flake.lock
         run: nix flake update
 
+      - name: Sync rust-toolchain.toml to latest stable
+        run: |
+          latest_rust="$(nix eval --raw --impure --expr '
+            let
+              flake = builtins.getFlake (toString ./.);
+              pkgs = import flake.inputs.nixpkgs {
+                system = builtins.currentSystem;
+                overlays = [ flake.inputs.rust-overlay.overlays.default ];
+              };
+            in pkgs.rust-bin.stable.latest.minimal.version
+          ')"
+          sed -i "s/^channel = \".*\"/channel = \"${latest_rust}\"/" rust-toolchain.toml
+
       - name: Create pull request
         uses: peter-evans/create-pull-request@v8
         with:
-          commit-message: "build(deps): update flake.lock"
-          title: "build(deps): update flake.lock"
-          body: "Automated weekly update of `flake.lock` via `nix flake update`."
+          commit-message: "build(deps): update flake.lock and rust-toolchain.toml"
+          title: "build(deps): update flake.lock and rust-toolchain.toml"
+          body: "Automated weekly update of `flake.lock` via `nix flake update` and `rust-toolchain.toml`."
           branch: chore/update-flake-lock
           delete-branch: true

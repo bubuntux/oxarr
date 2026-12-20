@@ -28,6 +28,8 @@
         "x86_64-darwin"
       ];
 
+      rustVersion = (builtins.fromTOML (builtins.readFile ./rust-toolchain.toml)).toolchain.channel;
+
       forAllSystems =
         f:
         nixpkgs.lib.genAttrs systems (
@@ -44,7 +46,7 @@
       packages = forAllSystems (
         pkgs:
         let
-          rustToolchain = pkgs.rust-bin.stable.latest.minimal;
+          rustToolchain = pkgs.rust-bin.stable.${rustVersion}.minimal;
           rustPlatform = pkgs.makeRustPlatform {
             cargo = rustToolchain;
             rustc = rustToolchain;
@@ -73,14 +75,7 @@
       devShells = forAllSystems (
         pkgs:
         let
-          rustToolchain = pkgs.rust-bin.stable.latest.default.override {
-            extensions = [
-              "clippy"
-              "rust-src"
-              "rustfmt"
-            ];
-            targets = [ "wasm32-unknown-unknown" ];
-          };
+          rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
 
           mkDbMigrate =
             subcmd:

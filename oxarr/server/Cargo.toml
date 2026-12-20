@@ -4,6 +4,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+bundled-sqlite = ["dep:libsqlite3-sys"]
+
 [dependencies]
 oxarr-types.workspace = true
 oxarr-core = { path = "../core" }
@@ -12,6 +15,7 @@ async-trait.workspace = true
 axum = "0.8"
 axum-login = "0.19"
 bytesize = "2"
+libsqlite3-sys = { version = "0.40", optional = true, features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true
 time.workspace = true

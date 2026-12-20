@@ -2045,6 +2045,7 @@ dependencies = [
  "axum",
  "axum-login",
  "bytesize",
+ "libsqlite3-sys",
  "maud",
  "oxarr-core",
  "oxarr-types",
