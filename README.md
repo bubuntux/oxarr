@@ -16,10 +16,29 @@ Oxarr consolidates the multi-service `*Arr` ecosystem (Sonarr, Radarr, Prowlarr)
 
 ### Docker Compose
 
-Edit the media mount path in [compose.yaml](compose.yaml) and start the container:
+Create a `compose.yaml` and start the container with `docker compose up -d`:
 
-```bash
-docker compose up -d
+```yaml
+services:
+  oxarr:
+    image: ghcr.io/bubuntux/oxarr:latest
+    container_name: oxarr
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "8080:8080"
+    environment:
+      OXARR_DATA_DIR: /data
+      RUST_LOG: oxarr=info,tower_http=info,warn
+      # Optional: enable TMDB metadata lookups
+      # TMDB_API_KEY: your_api_key_here
+    volumes:
+      - oxarr-data:/data
+      # Mount your media library read-only
+      - /path/to/media:/media:ro
+
+volumes:
+  oxarr-data:
 ```
 
 To build and load the OCI image locally via Nix:
