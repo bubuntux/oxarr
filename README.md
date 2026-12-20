@@ -16,7 +16,7 @@ Oxarr consolidates the multi-service `*Arr` ecosystem (Sonarr, Radarr, Prowlarr)
 
 ### Docker Compose
 
-Create a `compose.yaml` and start the container with `docker compose up -d`:
+Create a `compose.yaml` and start the container with `docker compose up -d` (use `:edge` instead of `:latest` to track `main`):
 
 ```yaml
 services:

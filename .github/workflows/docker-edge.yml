@@ -1,0 +1,32 @@
+name: Docker Edge
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - ".github/**"
+      - "LICENSE"
+      - ".gitignore"
+      - ".envrc"
+  workflow_dispatch:
+
+concurrency:
+  group: docker-edge
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    name: Publish edge OCI image
+    uses: ./.github/workflows/docker-publish.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      arch-tag-prefix: edge
+      tags: edge
+      include-sha: true

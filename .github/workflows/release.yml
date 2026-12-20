@@ -12,73 +12,16 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  docker-build:
-    name: Build OCI image (${{ matrix.arch }})
-    runs-on: ${{ matrix.os }}
+  docker:
+    name: Publish release OCI image
+    uses: ./.github/workflows/docker-publish.yml
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            arch: amd64
-          - os: ubuntu-24.04-arm
-            arch: arm64
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@v32
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-
-      - name: Push ${{ matrix.arch }} image to GHCR
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ARCH: ${{ matrix.arch }}
-        run: |
-          image="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
-          nix run .#dockerImage.copyTo -- \
-            --dest-creds "${GITHUB_ACTOR}:${GITHUB_TOKEN}" \
-            "docker://${image}:${GITHUB_REF_NAME}-${ARCH}"
-
-  docker-manifest:
-    name: Publish multi-arch OCI manifest
-    needs: docker-build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Log in to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create and push multi-arch manifest
-        run: |
-          image="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
-          tag="${GITHUB_REF_NAME}"
-          version="${tag#v}"
-
-          tags=(
-            -t "${image}:${tag}"
-            -t "${image}:${version}"
-          )
-          if [[ "${tag}" != *-* ]]; then
-            tags+=(-t "${image}:latest")
-          fi
-
-          docker buildx imagetools create \
-            "${tags[@]}" \
-            "${image}:${tag}-amd64" \
-            "${image}:${tag}-arm64"
+    with:
+      arch-tag-prefix: ${{ github.ref_name }}
+      tags: ${{ github.ref_name }}
+      include-semver-tags: true
 
   build-binaries:
     name: Build binary (${{ matrix.target }})
@@ -142,7 +85,7 @@ jobs:
     name: Publish GitHub Release
     needs:
       - build-binaries
-      - docker-manifest
+      - docker
     runs-on: ubuntu-latest
     permissions:
       contents: write

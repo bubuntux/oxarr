@@ -1,0 +1,103 @@
+name: Publish OCI Image
+
+on:
+  workflow_call:
+    inputs:
+      arch-tag-prefix:
+        description: "Prefix for per-arch intermediate tags (<prefix>-amd64, <prefix>-arm64)"
+        type: string
+        required: true
+      tags:
+        description: "Whitespace-separated list of multi-arch manifest tags to publish"
+        type: string
+        required: true
+      include-sha:
+        description: "Also tag the multi-arch manifest with sha-<7-char-sha>"
+        type: boolean
+        default: false
+      include-semver-tags:
+        description: "Strip leading 'v' from arch-tag-prefix as an extra tag, and tag 'latest' for non-prereleases"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker-build:
+    name: Build OCI image (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Push ${{ matrix.arch }} image to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARCH: ${{ matrix.arch }}
+          PREFIX: ${{ inputs.arch-tag-prefix }}
+        run: |
+          image="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          nix run .#dockerImage.copyTo -- \
+            --dest-creds "${GITHUB_ACTOR}:${GITHUB_TOKEN}" \
+            "docker://${image}:${PREFIX}-${ARCH}"
+
+  docker-manifest:
+    name: Publish multi-arch OCI manifest
+    needs: docker-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and push multi-arch manifest
+        env:
+          PREFIX: ${{ inputs.arch-tag-prefix }}
+          EXTRA_TAGS: ${{ inputs.tags }}
+          INCLUDE_SHA: ${{ inputs.include-sha }}
+          INCLUDE_SEMVER: ${{ inputs.include-semver-tags }}
+        run: |
+          image="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+
+          tags=()
+          for t in ${EXTRA_TAGS}; do
+            tags+=(-t "${image}:${t}")
+          done
+
+          if [[ "${INCLUDE_SHA}" == "true" ]]; then
+            tags+=(-t "${image}:sha-${GITHUB_SHA::7}")
+          fi
+
+          if [[ "${INCLUDE_SEMVER}" == "true" ]]; then
+            version="${PREFIX#v}"
+            if [[ "${version}" != "${PREFIX}" ]]; then
+              tags+=(-t "${image}:${version}")
+            fi
+            if [[ "${PREFIX}" != *-* ]]; then
+              tags+=(-t "${image}:latest")
+            fi
+          fi
+
+          docker buildx imagetools create \
+            "${tags[@]}" \
+            "${image}:${PREFIX}-amd64" \
+            "${image}:${PREFIX}-arm64"
