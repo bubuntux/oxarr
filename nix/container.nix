@@ -5,6 +5,26 @@
   oxarr,
 }:
 let
+  ffprobeMinimal =
+    (pkgs.ffmpeg-headless.override {
+      withHeadlessDeps = false;
+      withSmallBuild = true;
+      withZlib = true;
+      buildFfprobe = true;
+      buildAvcodec = true;
+      buildAvformat = true;
+      buildAvutil = true;
+      buildSwresample = true;
+      buildSwscale = true;
+    }).overrideAttrs
+      {
+        doCheck = false;
+      };
+
+  oxarrContainer = oxarr.override {
+    ffmpeg-headless = ffprobeMinimal;
+  };
+
   rootFs = pkgs.runCommand "oxarr-rootfs" { } ''
     mkdir -p "$out/etc" "$out/data" "$out/media" "$out/tmp"
     cat > "$out/etc/passwd" << 'EOF'
@@ -36,20 +56,22 @@ EOF
   baseLayer = nix2container.buildLayer {
     deps = [
       pkgs.glibc
+      pkgs.stdenv.cc.cc.lib
+      pkgs.bashNonInteractive
       pkgs.sqlite.out
       pkgs.cacert
       pkgs.tzdata
     ];
   };
 
-  ffmpegLayer = nix2container.buildLayer {
-    deps = [ pkgs.ffmpeg-headless ];
+  ffprobeLayer = nix2container.buildLayer {
+    deps = [ ffprobeMinimal ];
     layers = [ baseLayer ];
   };
 in
 nix2container.buildImage {
   name = "ghcr.io/bubuntux/oxarr";
-  tag = oxarr.version;
+  tag = oxarrContainer.version;
 
   copyToRoot = [ rootEnv ];
 
@@ -72,11 +94,11 @@ nix2container.buildImage {
 
   layers = [
     baseLayer
-    ffmpegLayer
+    ffprobeLayer
   ];
 
   config = {
-    Entrypoint = [ (lib.getExe oxarr) ];
+    Entrypoint = [ (lib.getExe oxarrContainer) ];
     User = "1000:1000";
     WorkingDir = "/data";
     Env = [
@@ -98,7 +120,7 @@ nix2container.buildImage {
       "org.opencontainers.image.source" = "https://github.com/bubuntux/oxarr";
       "org.opencontainers.image.description" = "Unified media cataloging, inspection, and streaming daemon";
       "org.opencontainers.image.licenses" = "GPL-3.0-or-later";
-      "org.opencontainers.image.version" = oxarr.version;
+      "org.opencontainers.image.version" = oxarrContainer.version;
     };
   };
 }
