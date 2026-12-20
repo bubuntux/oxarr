@@ -112,6 +112,9 @@ jobs:
           fi
 
           docker buildx imagetools create \
+            --annotation "index:org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --annotation "index:org.opencontainers.image.description=Unified media cataloging, inspection, and streaming daemon" \
+            --annotation "index:org.opencontainers.image.licenses=GPL-3.0-or-later" \
             "${tags[@]}" \
             "${image}:${PREFIX}-amd64" \
             "${image}:${PREFIX}-arm64"
