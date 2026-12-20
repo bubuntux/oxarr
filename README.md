@@ -61,6 +61,10 @@ Or enable the NixOS module in your system flake:
 }
 ```
 
+### Prebuilt Binaries
+
+Download the latest archive for Linux (`x86_64`, `aarch64`) or macOS (`aarch64`) from [GitHub Releases](https://github.com/bubuntux/oxarr/releases). Ensure `ffprobe` (from `ffmpeg`) is installed on your `PATH`, then run `./oxarr-server`.
+
 ## Development
 
 Oxarr uses a Nix flake (`flake.nix`) to provide a pinned Rust toolchain, the WebAssembly target, `ffmpeg`/`ffprobe`, and SQLite tools.
