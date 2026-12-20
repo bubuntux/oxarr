@@ -14,20 +14,20 @@ Oxarr consolidates the multi-service `*Arr` ecosystem (Sonarr, Radarr, Prowlarr)
 
 ## Development
 
-Oxarr uses [devenv](https://devenv.sh) to provide a pinned Rust toolchain, the WebAssembly target, `ffmpeg`/`ffprobe`, and SQLite tools.
+Oxarr uses a Nix flake (`flake.nix`) to provide a pinned Rust toolchain, the WebAssembly target, `ffmpeg`/`ffprobe`, and SQLite tools.
 
 ```bash
 # Enter development shell
-devenv shell
+nix develop
 
 # Check workspace crates
 cargo check --workspace
 
 # Run test suite
-cargo test --workspace
+cargo nextest run --workspace
 
 # Run daemon
-cargo run -p oxarr-server
+server-run
 ```
 
 ## Documentation

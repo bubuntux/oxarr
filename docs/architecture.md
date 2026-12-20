@@ -46,8 +46,8 @@ flowchart LR
 oxarr/
 ├── AGENTS.md                   # Agent workspace guidelines and roadmap lookup
 ├── Cargo.toml                  # Workspace root
-├── devenv.nix                  # Nix/devenv environment definition
-├── devenv.yaml                 # devenv inputs (nixpkgs, rust-overlay)
+├── flake.nix                   # Nix flake (dev shell, packages, NixOS module)
+├── flake.lock                  # Pinned flake inputs (nixpkgs, rust-overlay)
 ├── docs/                       # Project documentation
 │   └── architecture.md         # System architecture and design principles
 └── oxarr/
@@ -74,4 +74,4 @@ oxarr/
 | **Authentication** | `axum-login` + `tower-sessions` + `argon2` | Standard Axum authentication/session middleware backed by a custom SeaORM `SessionStore` (`sessions` table) and Argon2id password hashing. |
 | **Plugin Sandbox** | `extism` (Wasmtime) | Polyglot support, memory-safe sandboxing, network whitelisting. |
 | **Web UI** | `maud` + `htmx` | Pure Rust compile-time HTML macro, zero templates/HTML files, microsecond render times, zero npm bloat. |
-| **Environment** | `devenv` | Reproducible development shell with pinned Rust and targets. |
+| **Environment** | Nix Flake | Reproducible development shell, packaging, and deployment with pinned Rust and targets. |

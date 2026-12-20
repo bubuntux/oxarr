@@ -1,12 +1,13 @@
-# Devenv
-.devenv*
-devenv.local.nix
-devenv.local.yaml
+# Nix & direnv
+/.direnv/
+/result
+/result-*
 
 # Rust
 /target
 
-# Local dev database
+# Local dev database & state
+/.oxarr/
 /oxarr.db
 /oxarr.db-shm
 /oxarr.db-wal

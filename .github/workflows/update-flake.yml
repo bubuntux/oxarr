@@ -1,4 +1,4 @@
-name: Update devenv.lock
+name: Update flake.lock
 
 on:
   schedule:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   update:
-    name: Update devenv inputs
+    name: Update flake inputs
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -24,22 +24,14 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
-      - name: Use devenv binary cache
-        uses: cachix/cachix-action@v18
-        with:
-          name: devenv
-
-      - name: Install devenv
-        run: nix profile install --accept-flake-config nixpkgs#devenv
-
-      - name: Update devenv.lock
-        run: devenv update
+      - name: Update flake.lock
+        run: nix flake update
 
       - name: Create pull request
         uses: peter-evans/create-pull-request@v8
         with:
-          commit-message: "build(deps): update devenv.lock"
-          title: "build(deps): update devenv.lock"
-          body: "Automated weekly update of `devenv.lock` via `devenv update`."
-          branch: chore/update-devenv-lock
+          commit-message: "build(deps): update flake.lock"
+          title: "build(deps): update flake.lock"
+          body: "Automated weekly update of `flake.lock` via `nix flake update`."
+          branch: chore/update-flake-lock
           delete-branch: true
