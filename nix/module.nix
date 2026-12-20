@@ -32,7 +32,7 @@ in
     };
 
     dataDir = lib.mkOption {
-      type = lib.types.path;
+      type = lib.types.str;
       default = "/var/lib/oxarr";
       description = "Directory where oxarr stores its SQLite database and state.";
     };
@@ -55,11 +55,11 @@ in
       description = "RUST_LOG filter directive for oxarr.";
     };
 
-    environmentFile = lib.mkOption {
-      type = lib.types.nullOr lib.types.path;
-      default = null;
-      example = "/run/secrets/oxarr.env";
-      description = "Optional systemd EnvironmentFile for secrets such as TMDB_API_KEY.";
+    environmentFiles = lib.mkOption {
+      type = lib.types.listOf lib.types.path;
+      default = [ ];
+      example = [ "/run/secrets/oxarr.env" ];
+      description = "Optional list of systemd EnvironmentFile paths for secrets such as TMDB_API_KEY.";
     };
 
     openFirewall = lib.mkOption {
@@ -98,7 +98,7 @@ in
       environment = {
         OXARR_HOST = cfg.host;
         OXARR_PORT = toString cfg.port;
-        OXARR_DATA_DIR = toString cfg.dataDir;
+        OXARR_DATA_DIR = cfg.dataDir;
         RUST_LOG = cfg.logLevel;
       };
 
@@ -109,20 +109,32 @@ in
         ExecStart = lib.getExe cfg.package;
         StateDirectory = lib.mkIf (cfg.dataDir == "/var/lib/oxarr") "oxarr";
         StateDirectoryMode = "0750";
-        EnvironmentFile = lib.mkIf (cfg.environmentFile != null) cfg.environmentFile;
+        EnvironmentFile = cfg.environmentFiles;
         Restart = "on-failure";
         RestartSec = 5;
 
         # Hardening (keeps OS read-only while allowing reads from mounted media dirs)
+        CapabilityBoundingSet = "";
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectSystem = "strict";
-        ReadWritePaths = [ (toString cfg.dataDir) ];
+        ReadWritePaths = [ cfg.dataDir ];
+        ProtectClock = true;
+        ProtectHostname = true;
+        ProtectKernelLogs = true;
         ProtectKernelTunables = true;
         ProtectKernelModules = true;
         ProtectControlGroups = true;
-        LockPersonality = true;
+        RestrictAddressFamilies = [
+          "AF_INET"
+          "AF_INET6"
+          "AF_UNIX"
+        ];
+        RestrictNamespaces = true;
         RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        LockPersonality = true;
+        SystemCallArchitectures = "native";
       };
     };
   };

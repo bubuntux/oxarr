@@ -71,7 +71,7 @@ Or enable the NixOS module in your system flake:
             host = "0.0.0.0";
             port = 8080;
             openFirewall = true;
-            # environmentFile = "/run/secrets/oxarr.env"; # TMDB_API_KEY=...
+            # environmentFiles = [ "/run/secrets/oxarr.env" ]; # TMDB_API_KEY=...
           };
         }
       ];
