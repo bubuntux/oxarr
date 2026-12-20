@@ -1,5 +1,10 @@
 # <img src="assets/icons/logo.svg" alt="oxarr logo" width="36" height="36" valign="middle"> oxarr
 
+[![CI](https://github.com/bubuntux/oxarr/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bubuntux/oxarr/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/bubuntux/oxarr?include_prereleases)](https://github.com/bubuntux/oxarr/releases)
+[![GHCR](https://img.shields.io/badge/ghcr.io-oxarr-blue?logo=docker&logoColor=white)](https://github.com/bubuntux/oxarr/pkgs/container/oxarr)
+[![License](https://img.shields.io/github/license/bubuntux/oxarr)](LICENSE)
+
 > High-performance, unified media acquisition and streaming daemon written in Rust.
 
 Oxarr consolidates the multi-service `*Arr` ecosystem (Sonarr, Radarr, Prowlarr) and streaming server capabilities (Jellyfin client compatibility) into a single, resource-efficient binary designed to idle in tens of megabytes on local NAS storage.
