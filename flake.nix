@@ -36,6 +36,24 @@
         );
     in
     {
+      packages = forAllSystems (
+        pkgs:
+        let
+          rustToolchain = pkgs.rust-bin.stable.latest.minimal;
+          rustPlatform = pkgs.makeRustPlatform {
+            cargo = rustToolchain;
+            rustc = rustToolchain;
+          };
+          oxarr = pkgs.callPackage ./nix/package.nix {
+            inherit rustPlatform;
+          };
+        in
+        {
+          inherit oxarr;
+          default = oxarr;
+        }
+      );
+
       devShells = forAllSystems (
         pkgs:
         let
