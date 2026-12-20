@@ -7,6 +7,10 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    nix2container = {
+      url = "github:nlewo/nix2container";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -14,6 +18,7 @@
       self,
       nixpkgs,
       rust-overlay,
+      nix2container,
     }:
     let
       systems = [
@@ -51,6 +56,12 @@
         {
           inherit oxarr;
           default = oxarr;
+        }
+        // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          dockerImage = pkgs.callPackage ./nix/container.nix {
+            inherit oxarr;
+            nix2container = nix2container.packages.${pkgs.stdenv.hostPlatform.system}.nix2container;
+          };
         }
       );
 

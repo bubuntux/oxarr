@@ -12,6 +12,55 @@ Oxarr consolidates the multi-service `*Arr` ecosystem (Sonarr, Radarr, Prowlarr)
 - **Unified Release Engine:** Single parser and scoring pipeline for torrent/Usenet releases.
 - **Modern Management UI:** Server-rendered hypermedia dashboard using Axum, Maud, and htmx.
 
+## Deployment
+
+### Docker Compose
+
+Edit the media mount path in [compose.yaml](compose.yaml) and start the container:
+
+```bash
+docker compose up -d
+```
+
+To build and load the OCI image locally via Nix:
+
+```bash
+nix run .#dockerImage.copyToDockerDaemon
+```
+
+### Nix / NixOS
+
+Run directly without installing:
+
+```bash
+nix run github:bubuntux/oxarr
+```
+
+Or enable the NixOS module in your system flake:
+
+```nix
+{
+  inputs.oxarr.url = "github:bubuntux/oxarr";
+
+  outputs = { nixpkgs, oxarr, ... }: {
+    nixosConfigurations.nas = nixpkgs.lib.nixosSystem {
+      modules = [
+        oxarr.nixosModules.default
+        {
+          services.oxarr = {
+            enable = true;
+            host = "0.0.0.0";
+            port = 8080;
+            openFirewall = true;
+            # environmentFile = "/run/secrets/oxarr.env"; # TMDB_API_KEY=...
+          };
+        }
+      ];
+    };
+  };
+}
+```
+
 ## Development
 
 Oxarr uses a Nix flake (`flake.nix`) to provide a pinned Rust toolchain, the WebAssembly target, `ffmpeg`/`ffprobe`, and SQLite tools.

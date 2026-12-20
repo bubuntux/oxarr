@@ -1,0 +1,20 @@
+services:
+  oxarr:
+    image: ghcr.io/bubuntux/oxarr:latest
+    container_name: oxarr
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "8080:8080"
+    environment:
+      OXARR_DATA_DIR: /data
+      RUST_LOG: oxarr=info,tower_http=info,warn
+      # Optional: enable TMDB metadata lookups
+      # TMDB_API_KEY: your_api_key_here
+    volumes:
+      - oxarr-data:/data
+      # Mount your media library read-only
+      - /path/to/media:/media:ro
+
+volumes:
+  oxarr-data:
