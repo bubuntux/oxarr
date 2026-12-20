@@ -54,6 +54,11 @@
         }
       );
 
+      nixosModules = {
+        oxarr = import ./nix/module.nix self;
+        default = self.nixosModules.oxarr;
+      };
+
       devShells = forAllSystems (
         pkgs:
         let
