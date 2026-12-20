@@ -32,6 +32,20 @@ EOF
       "/share/zoneinfo"
     ];
   };
+
+  baseLayer = nix2container.buildLayer {
+    deps = [
+      pkgs.glibc
+      pkgs.sqlite.out
+      pkgs.cacert
+      pkgs.tzdata
+    ];
+  };
+
+  ffmpegLayer = nix2container.buildLayer {
+    deps = [ pkgs.ffmpeg-headless ];
+    layers = [ baseLayer ];
+  };
 in
 nix2container.buildImage {
   name = "ghcr.io/bubuntux/oxarr";
@@ -56,7 +70,10 @@ nix2container.buildImage {
     }
   ];
 
-  maxLayers = 100;
+  layers = [
+    baseLayer
+    ffmpegLayer
+  ];
 
   config = {
     Entrypoint = [ (lib.getExe oxarr) ];
