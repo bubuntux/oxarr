@@ -1,4 +1,4 @@
-use maud::{html, Markup};
+use maud::{html, Html};
 use oxarr_types::{Library, User};
 use uuid::Uuid;
 
@@ -10,7 +10,7 @@ pub fn settings_page(
     current_user: &User,
     notice: Option<&str>,
     error: Option<&str>,
-) -> Markup {
+) -> Html {
     let content = html! {
         div style="margin-bottom: 2rem;" {
             h1 style="font-size: 2rem; margin-bottom: 0.5rem;" { "System Settings" }

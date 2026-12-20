@@ -1,4 +1,4 @@
-use maud::{html, Markup};
+use maud::{html, Html};
 use oxarr_types::{Library, LibraryKind, User, VariantArray};
 
 use super::layout::base_layout;
@@ -9,7 +9,7 @@ pub fn libraries_page(
     current_user: &User,
     notice: Option<&str>,
     error: Option<&str>,
-) -> Markup {
+) -> Html {
     let content = html! {
         div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;" {
             div {

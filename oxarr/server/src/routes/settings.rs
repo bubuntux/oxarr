@@ -1,7 +1,7 @@
 use axum::extract::{Form, Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use maud::Markup;
+use maud::Html;
 use oxarr_core::new_id;
 use oxarr_types::User;
 use serde::Deserialize;
@@ -30,7 +30,7 @@ async fn render_settings(
     admin: &User,
     notice: Option<&str>,
     error: Option<&str>,
-) -> Markup {
+) -> Html {
     let users = state.db.list_users().await.unwrap_or_default();
     let libraries = state.db.list_libraries().await.unwrap_or_default();
 
@@ -51,7 +51,7 @@ pub(crate) async fn settings_page(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,
     Query(query): Query<NoticeQueryParams>,
-) -> Markup {
+) -> Html {
     render_settings(
         &state,
         &admin,

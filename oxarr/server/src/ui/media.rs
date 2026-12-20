@@ -1,5 +1,5 @@
 use bytesize::ByteSize;
-use maud::{html, Markup};
+use maud::{html, Html};
 use oxarr_types::{
     CatalogItem, Library, MediaAsset, MediaInfo, MediaStream, MediaStreamKind, User,
 };
@@ -7,7 +7,7 @@ use oxarr_types::{
 use super::layout::base_layout;
 use super::UiLabel;
 
-pub fn media_cards(entities: &[CatalogItem]) -> Markup {
+pub fn media_cards(entities: &[CatalogItem]) -> Html {
     html! {
         @for item in entities {
             a href=(format!("/media/{}", item.id())) style="text-decoration: none; color: inherit; display: block;" {
@@ -55,7 +55,7 @@ pub fn library_media_page(
     library: &Library,
     entities: &[CatalogItem],
     current_user: &User,
-) -> Markup {
+) -> Html {
     let content = html! {
         div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;" {
             div {
@@ -102,11 +102,7 @@ pub fn library_media_page(
     base_layout(&library.name, "libraries", current_user, content)
 }
 
-pub fn media_detail_page(
-    entity: &CatalogItem,
-    assets: &[MediaAsset],
-    current_user: &User,
-) -> Markup {
+pub fn media_detail_page(entity: &CatalogItem, assets: &[MediaAsset], current_user: &User) -> Html {
     let (year_display, runtime_display) = match entity {
         CatalogItem::Movie(m) => (
             m.details.year.map(|y| y.to_string()).unwrap_or_default(),
@@ -266,7 +262,7 @@ pub fn media_detail_page(
     base_layout(entity.title(), "libraries", current_user, content)
 }
 
-fn render_streams_table(media_info: Option<&MediaInfo>) -> Markup {
+fn render_streams_table(media_info: Option<&MediaInfo>) -> Html {
     html! {
         @if let Some(info) = media_info {
             @if !info.streams.is_empty() {
@@ -299,7 +295,7 @@ fn render_streams_table(media_info: Option<&MediaInfo>) -> Markup {
     }
 }
 
-fn render_stream_row(stream: &MediaStream) -> Markup {
+fn render_stream_row(stream: &MediaStream) -> Html {
     let codec = stream.codec.as_deref().unwrap_or("unknown");
 
     let mut details = Vec::new();

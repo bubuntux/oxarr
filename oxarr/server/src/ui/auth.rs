@@ -1,9 +1,9 @@
-use maud::{html, Markup};
+use maud::{html, Html};
 use oxarr_types::User;
 
 use super::layout::{auth_layout, base_layout};
 
-pub fn setup_page(error: Option<&str>) -> Markup {
+pub fn setup_page(error: Option<&str>) -> Html {
     let content = html! {
         h1 style="font-size: 1.5rem; margin-bottom: 0.4rem; text-align: center;" { "Create Admin Account" }
         p style="color: var(--text-secondary); font-size: 0.875rem; text-align: center; margin-bottom: 1.5rem;" {
@@ -45,7 +45,7 @@ pub fn setup_page(error: Option<&str>) -> Markup {
     auth_layout("Initial Setup", content)
 }
 
-pub fn login_page(error: Option<&str>, next: Option<&str>) -> Markup {
+pub fn login_page(error: Option<&str>, next: Option<&str>) -> Html {
     let content = html! {
         h1 style="font-size: 1.5rem; margin-bottom: 0.4rem; text-align: center;" { "Sign In" }
         p style="color: var(--text-secondary); font-size: 0.875rem; text-align: center; margin-bottom: 1.5rem;" {
@@ -83,7 +83,7 @@ pub fn login_page(error: Option<&str>, next: Option<&str>) -> Markup {
     auth_layout("Sign In", content)
 }
 
-pub fn account_page(current_user: &User, notice: Option<&str>, error: Option<&str>) -> Markup {
+pub fn account_page(current_user: &User, notice: Option<&str>, error: Option<&str>) -> Html {
     let content = html! {
         div style="margin-bottom: 2rem;" {
             h1 style="font-size: 2rem; margin-bottom: 0.5rem;" { "My Account" }
