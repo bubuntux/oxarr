@@ -22,6 +22,16 @@ body = """
 {% endfor %}
 {% endif -%}
 {% endif -%}
+{% if version %}
+
+### Container Image
+
+```sh
+docker pull ghcr.io/bubuntux/oxarr:{{ version }}
+```
+
+Multi-arch (`linux/amd64`, `linux/arm64`) — [view package on GHCR](https://github.com/bubuntux/oxarr/pkgs/container/oxarr).
+{% endif -%}
 {% if previous.version and version %}
 
 **Full Changelog**: https://github.com/bubuntux/oxarr/compare/{{ previous.version }}...{{ version }}
