@@ -1,7 +1,6 @@
 use axum::extract::{Form, Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
-use maud::Markup;
 use oxarr_core::new_id;
 use oxarr_types::{
     CatalogEntry, CatalogItem, Library, LibraryKind, MediaAsset, MediaInfo, Movie, MovieDetails,
@@ -33,7 +32,7 @@ async fn render_libraries(
     user: &User,
     notice: Option<&str>,
     error: Option<&str>,
-) -> Markup {
+) -> maud::Html {
     let libs = state
         .db
         .list_accessible_libraries(user)
@@ -64,7 +63,7 @@ pub(crate) async fn list_libraries(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
     Query(query): Query<NoticeQueryParams>,
-) -> Markup {
+) -> maud::Html {
     render_libraries(
         &state,
         &user,

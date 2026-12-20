@@ -1,7 +1,7 @@
 use axum::extract::{Form, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
-use maud::Markup;
+use maud::Html;
 use oxarr_core::new_id;
 use serde::Deserialize;
 use time::OffsetDateTime;
@@ -187,7 +187,7 @@ pub(crate) async fn logout_submit(auth_session: OxarrAuthSession) -> Response {
     Redirect::to("/login").into_response()
 }
 
-pub(crate) async fn account_page(CurrentUser(user): CurrentUser) -> Markup {
+pub(crate) async fn account_page(CurrentUser(user): CurrentUser) -> Html {
     ui::account_page(&user, None, None)
 }
 

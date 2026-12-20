@@ -1,9 +1,11 @@
-use maud::{html, Markup, PreEscaped, DOCTYPE};
+use maud::{html, Html, DOCTYPE};
 use oxarr_types::User;
 
 pub const LOGO_SVG: &str = include_str!("../../../../assets/icons/logo.svg");
+const LOGO_HTML: Html = Html::from_already_escaped_const(LOGO_SVG);
 
-const CSS_STYLES: &str = r#"
+const CSS_STYLES: Html = Html::from_already_escaped_const(
+    r#"
     :root[data-theme="dark"] {
         --bg-primary: #0f172a;
         --bg-secondary: #1e293b;
@@ -173,9 +175,11 @@ const CSS_STYLES: &str = r#"
         margin-bottom: 1rem;
         font-size: 0.875rem;
     }
-"#;
+"#,
+);
 
-const THEME_SCRIPT: &str = r#"
+const THEME_SCRIPT: Html = Html::from_already_escaped_const(
+    r#"
     function toggleTheme() {
         const html = document.documentElement;
         const current = html.getAttribute('data-theme');
@@ -188,9 +192,10 @@ const THEME_SCRIPT: &str = r#"
     if (savedTheme) {
         document.documentElement.setAttribute('data-theme', savedTheme);
     }
-"#;
+"#,
+);
 
-pub fn auth_layout(title: &str, content: Markup) -> Markup {
+pub fn auth_layout(title: &str, content: Html) -> Html {
     html! {
         (DOCTYPE)
         html lang="en" data-theme="dark" {
@@ -199,25 +204,25 @@ pub fn auth_layout(title: &str, content: Markup) -> Markup {
                 meta name="viewport" content="width=device-width, initial-scale=1.0";
                 link rel="icon" type="image/svg+xml" href="/logo.svg";
                 title { (title) " - oxarr" }
-                style { (PreEscaped(CSS_STYLES)) }
+                style { (CSS_STYLES) }
             }
             body style="align-items: center; justify-content: center; padding: 1.5rem;" {
                 div class="card" style="width: 100%; max-width: 420px;" {
                     div class="logo" style="justify-content: center; margin-bottom: 1.5rem;" {
-                        (PreEscaped(LOGO_SVG))
+                        (LOGO_HTML)
                         span { "oxarr" }
                     }
                     (content)
                 }
                 script {
-                    (PreEscaped(THEME_SCRIPT))
+                    (THEME_SCRIPT)
                 }
             }
         }
     }
 }
 
-pub fn base_layout(title: &str, current_nav: &str, current_user: &User, content: Markup) -> Markup {
+pub fn base_layout(title: &str, current_nav: &str, current_user: &User, content: Html) -> Html {
     html! {
         (DOCTYPE)
         html lang="en" data-theme="dark" {
@@ -227,12 +232,12 @@ pub fn base_layout(title: &str, current_nav: &str, current_user: &User, content:
                 link rel="icon" type="image/svg+xml" href="/logo.svg";
                 title { (title) " - oxarr" }
                 script src="https://unpkg.com/htmx.org@2.0.4" {}
-                style { (PreEscaped(CSS_STYLES)) }
+                style { (CSS_STYLES) }
             }
             body {
                 nav {
                     div class="logo" {
-                        (PreEscaped(LOGO_SVG))
+                        (LOGO_HTML)
                         span { "oxarr" }
                     }
                     a href="/libraries" class=(if current_nav == "libraries" { "active" } else { "" }) {
@@ -272,7 +277,7 @@ pub fn base_layout(title: &str, current_nav: &str, current_user: &User, content:
                     (content)
                 }
                 script {
-                    (PreEscaped(THEME_SCRIPT))
+                    (THEME_SCRIPT)
                 }
             }
         }
